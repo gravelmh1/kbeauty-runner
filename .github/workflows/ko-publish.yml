@@ -46,6 +46,10 @@ jobs:
       - name: Official brand videos under each product card (형 12/21)
         continue-on-error: true
         timeout-minutes: 4
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
         run: python3 tools/auto/add_videos.py
       - name: Build the site (stops here if the accessibility check fails)
         run: python3 build.py

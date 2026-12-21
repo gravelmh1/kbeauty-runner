@@ -23,7 +23,11 @@ jobs:
           token: ${{ secrets.KB_REPO_TOKEN }}
       - run: pip install pillow requests
       - run: python3 tools/auto/add_videos.py ${{ inputs.dry_run && '--dry' || '' }} ${{ inputs.debug && 'posts/2026-12-19-k-beauty-serum-splurge-vs-value-guide.json' || '' }}
-        env: { VIDEO_DEBUG: "${{ inputs.debug && '1' || '' }}" }
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
+          VIDEO_DEBUG: ${{ inputs.debug && '1' || '' }}
       - run: python3 build.py
       - name: Push
         if: inputs.dry_run != true
