@@ -1,0 +1,105 @@
+# Made from gravelmh1/red-denva-market-brief by kbeauty-blog's tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and the runner's sync copies it over.
+name: RD · Import Claude briefs (KR·US)
+
+# 한국 모닝(07:00 KST)·마감(16:00 KST) 브리프 카드는 reddenva-weather 가 만들고 Instagram·Threads 에도 올린다.
+# 여기서는 블로그(dist-kr)에 글로만 올리고 홈·아카이브를 다시 만든다. dist-kr/publish/ 는 안 건드림 (중복 게시 방지).
+on:
+  schedule:
+    - cron: '20,40 22 * * *'     # 07:20 · 07:40 KST 매일 (평일 모닝, 토 주간 결산, 일 다음 주 일정)
+    - cron: '10 23 * * *'        # 08:10 KST 재시도
+    - cron: '20,40 7 * * 1-5'    # 16:20 · 16:40 KST 월~금 (마감)
+    - cron: '10 8 * * 1-5'       # 17:10 KST 재시도
+    - cron: '10,40 13 * * *'     # 05:10 · 05:40 PST 아침 경제 (Make 깨우기 06:05 PT 전에 한 번 더)
+    - cron: '45 14 * * *'   # US brief (runner)
+    - cron: '5 15 * * *'   # US brief (runner)
+    - cron: '30 21 * * 1-5'   # US brief (runner)
+    - cron: '50 21 * * 1-5'   # US brief (runner)
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: 'morning / close / wrap / ahead (빈칸 = 전부)'
+        required: false
+        default: ''
+      date:
+        description: 'YYYY-MM-DD (빈칸 = 오늘 KST)'
+        required: false
+        default: ''
+      region:
+        description: 'kr / us'
+        required: false
+        default: 'kr'
+      wait:
+        description: 'true = 카드가 나올 때까지 최대 12분 기다렸다가 바로 올림 (Make가 게시와 동시에 깨울 때)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+  actions: write   # 1시 요일 시리즈 블로그 반영(build-*-home) 깨우기
+
+concurrency:
+  group: rd-build-korean-category-home
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/red-denva-market-brief
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Import brief pages
+        if: ${{ inputs.wait != 'true' }}
+        env:
+          REGION: ${{ inputs.region || (contains(fromJSON('["45 14 * * *","5 15 * * *","30 21 * * 1-5","50 21 * * 1-5"]'), github.event.schedule) && 'us' || 'kr') }}
+        run: node scripts/import-claude-brief.mjs ${{ inputs.kind || 'all' }} ${{ inputs.date }}
+      - name: (wait) 카드가 나오면 바로 올리기 — 인스타·Threads와 동시에 블로그에 있게
+        if: ${{ inputs.wait == 'true' }}
+        env:
+          REGION: ${{ inputs.region || (contains(fromJSON('["45 14 * * *","5 15 * * *","30 21 * * 1-5","50 21 * * 1-5"]'), github.event.schedule) && 'us' || 'kr') }}
+        run: |
+          # 브리프 시간대만 기다림. 날씨·주간 카드 때는 바로 끝냄
+          #  한국(KST): 07~09시 모닝·주간 결산·다음 주 일정, 15~17시 마감(평일만 — 주말엔 마감 없어 12분 헛기다림 방지)
+          #  미국(ET):  09:20~11시 모닝·주말판 (09:05 날씨 때는 안 기다림), 16:10~17시 마감
+          if [ "$REGION" = us ]; then DOW=$(TZ=America/New_York date +%u); H=$(TZ=America/New_York date +%-H%M); A=920; B=1159; C=1610; E=1759; else DOW=$(TZ=Asia/Seoul date +%u); H=$(TZ=Asia/Seoul date +%-H%M); A=700; B=959; C=1500; E=1759; fi
+          if [ "$H" -ge $A ] && [ "$H" -le $B ]; then KIND=all; elif [ "$H" -ge $C ] && [ "$H" -le $E ] && [ "$DOW" -le 5 ]; then KIND=close; else echo "브리프 시간 아님 ($REGION $H)"; exit 0; fi
+          for i in $(seq 1 48); do
+            node scripts/import-claude-brief.mjs $KIND | tee /tmp/imp.log
+            grep -q "개 올림" /tmp/imp.log && exit 0
+            grep -q "이미 올림" /tmp/imp.log && exit 0
+            sleep 15
+          done
+          echo "12분 동안 카드가 안 나옴"
+      - name: 아침 경제 (형 개인용, 숨은 주소) 가져오기
+        continue-on-error: true
+        run: |
+          # reddenva-weather 의 morning_me.py 가 LA 새벽에 만든 페이지 → dist/m-d1d54680/ (홈·목록에 안 나옴, noindex)
+          RAW=https://raw.githubusercontent.com/gravelmh1/reddenva-weather/main/out/me
+          DAY=$(curl -fsSL "$RAW/latest.json?t=$(date +%s)" | python3 -c "import json,sys;print(json.load(sys.stdin)['date'])") || exit 0
+          mkdir -p dist/m-d1d54680/$DAY
+          curl -fsSL "$RAW/morning-$DAY.html?t=$(date +%s)" -o /tmp/me.html && cp /tmp/me.html dist/m-d1d54680/index.html && cp /tmp/me.html dist/m-d1d54680/$DAY/index.html
+          echo "아침 경제 $DAY"
+      - name: Commit and push
+        run: |
+          git add dist-kr dist
+          if git diff --cached --quiet; then exit 0; fi
+          # 새 이미지 압축 — Vercel 무료 배포 저장 공간 10GB (12/11)
+          NEW=$(git diff --cached --name-only --diff-filter=AM -- '*.png' '*.jpg' '*.jpeg')
+          if [ -n "$NEW" ]; then (pip install -q pillow && python3 scripts/shrink_images.py $NEW && git add $NEW) || true; fi
+          git config user.name "gravelmh1"
+          git config user.email "gravelmh1@users.noreply.github.com"
+          git commit -m "Import Claude ${{ inputs.region == 'us' && 'US' || 'KR' }} brief"
+          for i in 1 2 3 4; do git pull --rebase -q origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1
+      - name: 1시 요일 시리즈도 블로그에 반영 — GitHub 예약이 몇 시간씩 늦어서 Make 깨우기 때 같이 (형 12/7)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/${{ (inputs.region || (contains(fromJSON('["45 14 * * *","5 15 * * *","30 21 * * 1-5","50 21 * * 1-5"]'), github.event.schedule) && 'us' || 'kr')) == 'us' && 'rd-build-us-home.yml' || 'rd-build-kr-home.yml' }}/dispatches -f ref=main || true

@@ -1,0 +1,49 @@
+# Made from gravelmh1/red-denva-market-brief by kbeauty-blog's tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and the runner's sync copies it over.
+name: RD · Daily data pages (검색 유입용 시세 페이지)
+
+# DDR5 현물가 · GPU 임대료 · 외국인 선물 · 국고채/美 10년 금리 고정 페이지를 매일 갱신하고 사이트맵을 다시 만든다.
+#   KST 08:40 (간밤 미국 금리·GPU·D램 전 세션) · KST 17:40 (한국 장 마감 수급·국고채, D램 오늘 세션)
+on:
+  schedule:
+    - cron: '40 23 * * *'
+    - cron: '40 8 * * *'
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/data_pages.py', '.github/workflows/data-pages.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rd-build-korean-category-home
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/red-denva-market-brief
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build data pages + sitemap
+        run: python3 scripts/data_pages.py
+      - name: Rebuild homes (시세 링크)
+        run: node scripts/build-home.mjs kr && node scripts/build-home.mjs us
+      - name: Commit and push
+        run: |
+          git add dist-kr dist data-pages
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "gravelmh1"
+          git config user.email "gravelmh1@users.noreply.github.com"
+          git commit -m "Update daily data pages"
+          B="${GITHUB_REF_NAME}"
+          for i in 1 2 3 4; do git pull --rebase -q origin "$B" && git push origin HEAD:"$B" && exit 0; sleep 5; done
+          exit 1
