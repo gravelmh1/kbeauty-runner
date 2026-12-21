@@ -1,0 +1,83 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: auto-publish
+# Every day (형 12/16, "이대로 시작"): Gemini (free) studies one topic in depth and writes a post with drawings and photos.
+# Mon ingredient, Tue skin concern, Wed trending in Korea, Thu medical spa guide, Fri splurge vs value, Sat routine, Sun device.
+# If every check passes it goes live on the blog (Cloudflare Pages deploys main). No per-post check by a person (형's choice, 12/16).
+on:
+  schedule:
+    - cron: "47 17 * * *"   # 9:47 AM Pacific (PST) every day
+    - cron: "17 22 * * *"   # 2:17 PM retry, only if the morning run didn't post (Gemini busy, a check failed)
+    - cron: "7 21 * * *"    # 1:07 PM Pacific: the TOP 5 bestseller series (형 12/20)
+    - cron: "37 23 * * *"   # 3:37 PM retry for the TOP 5, only if it didn't post
+  workflow_dispatch:
+    inputs:
+      kind: { description: "mon/tue/wed/thu/fri/sat/sun (empty = by weekday)", type: string, default: "" }
+      topic: { description: "topic from data/topics.json (empty = next unused)", type: string, default: "" }
+      category: { description: "category (empty = next in rotation)", type: string, default: "" }
+      dry_run: { description: "test: write and build, but don't push", type: boolean, default: true }
+permissions:
+  contents: write
+concurrency: { group: auto-publish, cancel-in-progress: false }
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      slug: ${{ steps.draft.outputs.slug }}
+      social: ${{ steps.draft.outputs.social }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install pillow requests
+      - name: Gemini writes the post and the checks run
+        id: draft
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          FORCE_KIND: ${{ inputs.kind || ((github.event.schedule == '7 21 * * *' || github.event.schedule == '37 23 * * *') && 'top5' || '') }}
+          FORCE_CATEGORY: ${{ inputs.category }}
+          FORCE_TOPIC: ${{ inputs.topic }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: python3 tools/auto/publish.py
+      - name: Build the site (stops here if the accessibility check fails)
+        run: python3 build.py
+      - name: Show the post (test runs)
+        if: always()
+        run: |
+          echo "=====CHECKS====="; cat out/checks.json 2>/dev/null || true
+          f=$(ls -t posts/*.json | head -1); echo "=====POSTFILE $f====="; cut -c1-600 "$f"
+          if [ "${{ inputs.dry_run }}" = "true" ] && [ -n "${{ steps.draft.outputs.slug }}" ]; then
+            tar czf /tmp/p.tgz "$f" assets/media/auto-${{ steps.draft.outputs.slug }}* out/*.txt out/*.json 2>/dev/null || true
+            echo "=====TGZ====="; base64 -w 3000 /tmp/p.tgz; echo "=====TGZEND====="; fi
+      - name: Keep the test post for a preview
+        if: always() && inputs.dry_run == true
+        uses: actions/upload-artifact@v4
+        with: { name: preview, path: "site\nout\nposts\nassets/media", retention-days: 3, if-no-files-found: ignore }
+      - name: Push, so Cloudflare Pages puts it live
+        if: steps.draft.outputs.slug != '' && inputs.dry_run != true
+        run: |
+          git config user.name "kbeauty-auto"
+          git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add posts data assets/media site
+          git commit -m "Auto post: ${{ steps.draft.outputs.title }}"
+          # someone else may have pushed while the post was being written: replay this post on top and rebuild the site
+          for i in 1 2 3 4; do
+            git push && exit 0
+            git pull --rebase -X theirs -q origin main || { git checkout --theirs . 2>/dev/null; git add -A; GIT_EDITOR=true git rebase --continue; }
+            python3 build.py && git add -A site && (git diff --cached --quiet || git commit -q --amend --no-edit)
+            sleep 5
+          done
+          exit 1
+  social:
+    # the Short (YouTube + Instagram Reel) and the Pinterest pin, made from the post that just went live
+    needs: post
+    if: needs.post.outputs.slug != '' && needs.post.outputs.social != 'none' && inputs.dry_run != true
+    uses: ./.github/workflows/social.yml
+    with:
+      no_video: ${{ needs.post.outputs.social == 'pin' }}
+    secrets: inherit

@@ -1,0 +1,60 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: social-delete
+# Run by hand: takes down one YouTube Short and/or one Instagram Reel of @kbeautytopshelf (e.g. after a corrected re-upload).
+# Each one is checked to belong to @kbeautytopshelf before it is deleted.
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_id: { description: "YouTube video id to delete", type: string, default: "" }
+      instagram_id: { description: "Instagram media id to delete", type: string, default: "" }
+permissions:
+  contents: read
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
+          KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
+          YT_ID: ${{ inputs.youtube_id }}
+          IG_ID: ${{ inputs.instagram_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.parse, urllib.request
+          def call(u, data=None, method=None, headers={}):
+              req = urllib.request.Request(u, data=data, method=method, headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r: b = r.read(); return r.status, (json.loads(b) if b else {})
+              except urllib.error.HTTPError as e:
+                  b = e.read(); return e.code, (json.loads(b) if b else {})
+          fails = []
+          yt = os.environ["YT_ID"].strip()
+          if yt:
+              s, t = call("https://oauth2.googleapis.com/token", urllib.parse.urlencode({"client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
+                          "refresh_token": os.environ["YT_REFRESH_KB"], "grant_type": "refresh_token"}).encode())
+              H = {"Authorization": "Bearer " + t["access_token"]}
+              _, me = call("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", headers=H)
+              _, v = call("https://www.googleapis.com/youtube/v3/videos?part=snippet&id=" + yt, headers=H)
+              mine = me["items"][0]["id"]; items = v.get("items") or []
+              if not items: fails.append(f"YouTube {yt}: not found")
+              elif items[0]["snippet"]["channelId"] != mine or me["items"][0]["snippet"].get("customUrl", "").lower() != "@kbeautytopshelf":
+                  fails.append(f"YouTube {yt}: not on @kbeautytopshelf, left alone")
+              else:
+                  print("YouTube deleting:", items[0]["snippet"]["title"])
+                  s, j = call("https://www.googleapis.com/youtube/v3/videos?id=" + yt, method="DELETE", headers=H)
+                  print("YouTube delete:", s, j if s >= 300 else "ok") ; s >= 300 and fails.append(f"YouTube delete {s}")
+          ig = os.environ["IG_ID"].strip()
+          if ig:
+              tok = os.environ["KB_IG_TOKEN"].strip()
+              B = "https://graph.facebook.com/v21.0" if tok.startswith("EAA") else "https://graph.instagram.com/v21.0"
+              s, m = call(f"{B}/{ig}?" + urllib.parse.urlencode({"fields": "username,permalink,media_product_type", "access_token": tok}))
+              print("Instagram media:", m.get("username"), m.get("permalink"), m.get("media_product_type"), m.get("error", {}).get("message", ""))
+              if m.get("username") != "kbeautytopshelf": fails.append(f"Instagram {ig}: not @kbeautytopshelf, left alone")
+              else:
+                  s, j = call(f"{B}/{ig}?" + urllib.parse.urlencode({"access_token": tok}), method="DELETE")
+                  print("Instagram delete:", s, j); (s >= 300 or not j.get("success", True)) and fails.append(f"Instagram delete {s}: {j.get('error', {}).get('message', j)}")
+          if fails: sys.exit("; ".join(fails))
+          PY

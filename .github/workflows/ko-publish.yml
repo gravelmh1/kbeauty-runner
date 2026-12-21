@@ -1,0 +1,72 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: ko-publish
+# K-Beauty 탑셸프 (형 12/20): the Korean edition. Right after the English daily post goes live, Gemini (free) puts the same
+# post into Korean (text only: drawings, photos and sources stay the same) and it goes live at /ko/<slug>/.
+# Checks: no prices, mostly Korean, numbers unchanged, no dates or weekdays, (medical spa) no clinic names.
+on:
+  workflow_run:
+    workflows: [auto-publish]
+    types: [completed]
+  schedule:
+    - cron: "47 23 * * *"   # 3:47 PM Pacific backup, if the run right after the English post didn't make it (Gemini busy)
+  workflow_dispatch:
+    inputs:
+      post: { description: "English post file, e.g. posts/2026-12-19-....json (empty = newest without a Korean copy)", type: string, default: "" }
+      dry_run: { description: "test: translate and build, but don't push", type: boolean, default: true }
+      all: { description: "backfill: every English post without a Korean copy (blog only, no Shorts)", type: boolean, default: false }
+permissions:
+  contents: write
+concurrency: { group: ko-publish, cancel-in-progress: false }
+jobs:
+  ko:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    outputs:
+      slug: ${{ steps.ko.outputs.slug }}
+      backfill: ${{ steps.ko.outputs.backfill }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install pillow requests
+      - name: Gemini writes the Korean copy and the checks run
+        id: ko
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          args=""
+          [ -n "${{ inputs.post }}" ] && args="--post ${{ inputs.post }}"
+          [ "${{ inputs.dry_run }}" = "true" ] && args="$args --dry"
+          if [ "${{ inputs.all }}" = "true" ]; then args="--all"; [ "${{ inputs.dry_run }}" = "true" ] && args="$args --dry" || true; fi
+          python3 tools/auto/localize_ko.py $args
+      - name: Build the site (stops here if the accessibility check fails)
+        run: python3 build.py
+      - name: Show the Korean post (test runs)
+        if: always() && inputs.dry_run == true
+        run: |
+          [ -f out/ko-post.json ] || exit 0
+          echo "=====KOPOST====="; gzip -c out/ko-post.json | base64 -w 3000; echo "=====KOPOSTEND====="
+      - name: Push, so Cloudflare Pages puts it live
+        if: steps.ko.outputs.slug != '' && inputs.dry_run != true
+        run: |
+          git config user.name "kbeauty-auto"
+          git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add posts-ko site
+          git commit -m "Korean edition: ${{ steps.ko.outputs.slug }}${{ inputs.all && ' and older posts' || '' }}"
+          for i in 1 2 3 4; do
+            git push && exit 0
+            git pull --rebase -X theirs -q origin main || { git checkout --theirs . 2>/dev/null; git add -A; GIT_EDITOR=true git rebase --continue; }
+            python3 build.py && git add -A site && (git diff --cached --quiet || git commit -q --amend --no-edit)
+            sleep 5
+          done
+          exit 1
+  social:
+    # the Korean Short + Reel (only once the Korean accounts are connected; see social-ko.yml)
+    needs: ko
+    if: needs.ko.outputs.slug != '' && needs.ko.outputs.backfill != 'yes' && inputs.dry_run != true
+    uses: ./.github/workflows/social-ko.yml
+    secrets: inherit

@@ -1,0 +1,49 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: highlight
+# 형 12/20: highlighter-pen marks (style C) on the key phrases of each post, English and Korean.
+# Runs after the English daily post goes live; the Korean copy gets its marks inside ko-publish.
+on:
+  workflow_run:
+    workflows: [auto-publish]
+    types: [completed]
+  schedule:
+    - cron: "30 8 * * *"   # 12:30 AM Pacific, right after Gemini's free limit resets: catches posts it skipped (once a day to save Actions minutes)
+  workflow_dispatch:
+    inputs:
+      mode: { description: "new (last 3 days) or all (every post without highlights)", type: string, default: "new" }
+permissions:
+  contents: write
+concurrency: { group: highlight, cancel-in-progress: false }
+jobs:
+  mark:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install pillow requests
+      - name: Gemini picks the key phrases
+        id: hl
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 tools/auto/highlight.py --${{ inputs.mode == 'all' && 'all' || 'new' }}
+      - name: Build and push
+        if: steps.hl.outputs.changed == 'yes'
+        run: |
+          python3 build.py
+          git config user.name "kbeauty-auto"
+          git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add posts posts-ko site
+          git commit -m "Highlights on key phrases"
+          for i in 1 2 3 4; do
+            git push && exit 0
+            git pull --rebase -X theirs -q origin main || { git checkout --theirs . 2>/dev/null; git add -A; GIT_EDITOR=true git rebase --continue; }
+            python3 build.py && git add -A site && (git diff --cached --quiet || git commit -q --amend --no-edit)
+            sleep 5
+          done
+          exit 1

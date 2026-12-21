@@ -1,0 +1,41 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: recent-posts
+# Read-only: lists the newest Shorts on @kbeautytopshelf (YouTube) and the newest posts on @kbeautytopshelf (Instagram),
+# so a check can see what went up, including anything posted by hand or by another helper. Prints no token.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
+          KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          def post(u, d): return json.load(urllib.request.urlopen(urllib.request.Request(u, urllib.parse.urlencode(d).encode()), timeout=30))
+          def get(u, h=None): return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=h or {}), timeout=30))
+          try:
+              t = post("https://oauth2.googleapis.com/token", {"client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
+                       "refresh_token": os.environ["YT_REFRESH_KB"], "grant_type": "refresh_token"})["access_token"]
+              H = {"Authorization": "Bearer " + t}
+              ch = get("https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&mine=true", H)["items"][0]
+              print("YouTube channel:", ch["snippet"].get("customUrl"))
+              up = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+              for it in get(f"https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=10&playlistId={up}", H)["items"]:
+                  print("  YT", it["contentDetails"].get("videoPublishedAt") or it["snippet"]["publishedAt"], it["contentDetails"]["videoId"], "|", it["snippet"]["title"])
+          except Exception as e: print("YouTube check failed:", str(e)[:200])
+          tok = os.environ.get("KB_IG_TOKEN", "").strip()
+          host = "graph.facebook.com" if tok.startswith("EAA") else "graph.instagram.com"
+          ig = "17841461735647677" if host == "graph.facebook.com" else "me"
+          try:
+              j = get(f"https://{host}/v21.0/{ig}/media?" + urllib.parse.urlencode({"fields": "id,timestamp,media_type,permalink,caption", "limit": 10, "access_token": tok}))
+              for m in j.get("data", []):
+                  print("  IG", m["timestamp"], m["media_type"], m["permalink"], "|", (m.get("caption") or "").split("\n")[0][:90])
+          except urllib.error.HTTPError as e: print("Instagram check failed:", e.read()[:300])
+          except Exception as e: print("Instagram check failed:", str(e)[:200])
+          PY

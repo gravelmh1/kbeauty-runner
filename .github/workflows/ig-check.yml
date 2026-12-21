@@ -1,0 +1,43 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: instagram-token-check
+# Says what kind of token KB_IG_TOKEN is and which Instagram account it reaches. Prints no token.
+on:
+  workflow_dispatch:
+    inputs:
+      ig_id: {description: "Instagram account id (number)", required: false}
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
+          IG_ID: ${{ inputs.ig_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          raw = os.environ.get("KB_IG_TOKEN", ""); tok = raw.strip()
+          print("kind:", tok[:3], "| length:", len(tok), "| spaces/newlines inside:", any(c.isspace() for c in tok), "| outer whitespace:", raw != tok)
+          def get(host, path, **q):
+              q["access_token"] = tok
+              try: return json.load(urllib.request.urlopen(f"https://{host}/v21.0/{path}?" + urllib.parse.urlencode(q), timeout=30))
+              except urllib.error.HTTPError as e: return json.load(e)
+          def show(label, j): print(label, json.dumps(j.get("error", {}).get("message") if "error" in j else j)[:900])
+          show("ig /me:", get("graph.instagram.com", "me", fields="user_id,username,account_type"))
+          show("fb /me:", get("graph.facebook.com", "me", fields="id,name"))
+          show("fb /me bare:", get("graph.facebook.com", "me"))
+          show("fb /me ig fields:", get("graph.facebook.com", "me", fields="id,username,user_id,name,account_type"))
+          show("fb /me/instagram_accounts:", get("graph.facebook.com", "me/instagram_accounts", fields="id,username"))
+          b = get("graph.facebook.com", "me/businesses", fields="id,name")
+          show("fb /me/businesses:", b)
+          for biz in b.get("data", []):
+              show("  owned IG:", get("graph.facebook.com", f"{biz['id']}/instagram_business_accounts", fields="id,username"))
+              show("  owned IG2:", get("graph.facebook.com", f"{biz['id']}/owned_instagram_accounts", fields="id,username"))
+          show("fb /me/permissions:", get("graph.facebook.com", "me/permissions"))
+          if os.environ.get("IG_ID"):
+              show("fb ig id:", get("graph.facebook.com", os.environ["IG_ID"].strip(), fields="id,username,name"))
+              show("fb ig limit:", get("graph.facebook.com", os.environ["IG_ID"].strip() + "/content_publishing_limit"))
+          show("fb /me/accounts:", get("graph.facebook.com", "me/accounts", fields="name,instagram_business_account{id,username}"))
+          PY

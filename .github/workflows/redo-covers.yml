@@ -1,0 +1,50 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: redo-covers
+# 형 12/20: main photos that match each post's topic (English and Korean), replacing the old nature photos.
+on:
+  schedule:
+    - cron: "45 8 21 12 *"   # once, after Gemini's free limit resets: the three posts that got a branded card on 12/20
+  workflow_dispatch:
+    inputs:
+      posts: { description: "slug=topic pairs, space separated", type: string, required: true }
+      dry_run: { description: "test: pick photos but don't push", type: boolean, default: true }
+permissions:
+  contents: write
+concurrency: { group: ko-publish, cancel-in-progress: false }
+jobs:
+  covers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install pillow requests
+      - name: Pick on-topic photos
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python3 tools/auto/redo_covers.py ${{ inputs.posts || 'korea-top-sunscreens-2026=sunscreen amazon-top-korean-sunscreens=sunscreen olive-young-korea-now-us-prices=skincare cream' }}
+      - run: python3 build.py
+      - name: Show the new covers (test runs)
+        if: inputs.dry_run == true
+        run: |
+          for f in assets/media/auto-*-800.webp; do echo "=====IMG $f"; base64 -w 4000 "$f"; echo "=====END"; done
+      - name: Push
+        if: inputs.dry_run != true
+        run: |
+          git config user.name "kbeauty-auto"
+          git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add posts posts-ko assets/media data site
+          git commit -m "On-topic main photos (형 12/20)"
+          for i in 1 2 3 4; do
+            git push && exit 0
+            git pull --rebase -X theirs -q origin main || { git checkout --theirs . 2>/dev/null; git add -A; GIT_EDITOR=true git rebase --continue; }
+            python3 build.py && git add -A site && (git diff --cached --quiet || git commit -q --amend --no-edit)
+            sleep 5
+          done
+          exit 1

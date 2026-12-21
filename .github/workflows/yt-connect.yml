@@ -1,0 +1,83 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: youtube-connect
+# Connect the K-Beauty Top Shelf YouTube channel (once). Run it, open google.com/device, type the 8-letter code
+# from the "code" job's log, pick the K-Beauty Top Shelf channel and allow. The "wait" job saves YT_REFRESH_KB
+# by itself (needs YT_CLIENT_ID, YT_CLIENT_SECRET and KB_REPO_TOKEN saved first). Nobody copies the token.
+# Two jobs so the code's log is readable while the second job waits.
+on:
+  workflow_dispatch:
+    inputs:
+      lang: { description: "en = K-Beauty Top Shelf (@kbeautytopshelf), ko = K-Beauty 탑셸프 (@kbeautytopshelf_kr)", type: choice, options: [en, ko], default: en }
+permissions:
+  contents: read
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    outputs:
+      device_code: ${{ steps.c.outputs.device_code }}
+      interval: ${{ steps.c.outputs.interval }}
+    steps:
+      - id: c
+        name: Get a device code
+        env:
+          GH_TOKEN: ${{ secrets.KB_REPO_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.parse, urllib.request
+          cid, sec = os.environ["YT_CLIENT_ID"].strip(), os.environ["YT_CLIENT_SECRET"].strip()
+          if not cid or not sec: sys.exit("YT_CLIENT_ID / YT_CLIENT_SECRET missing")
+          if not os.environ.get("GH_TOKEN"): sys.exit("KB_REPO_TOKEN missing")
+          req = urllib.request.Request("https://oauth2.googleapis.com/device/code",
+                                       urllib.parse.urlencode({"client_id": cid, "scope": "https://www.googleapis.com/auth/youtube"}).encode())
+          try: d = json.load(urllib.request.urlopen(req, timeout=30))
+          except urllib.error.HTTPError as e: d = json.load(e)
+          if "user_code" not in d: sys.exit(f"no device code: {d}")
+          print("=" * 40); print("URL:", d["verification_url"]); print("CODE:", d["user_code"]); print("=" * 40)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"device_code={d['device_code']}\ninterval={d.get('interval', 5)}\n")
+          PY
+  wait:
+    needs: code
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Wait for the OK and save the token
+        env:
+          GH_TOKEN: ${{ secrets.KB_REPO_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          DEVICE_CODE: ${{ needs.code.outputs.device_code }}
+          INTERVAL: ${{ needs.code.outputs.interval }}
+          REPO: ${{ github.repository }}
+          HANDLE: ${{ inputs.lang == 'ko' && 'kbeautytopshelf_kr' || 'kbeautytopshelf' }}
+          SECRET: ${{ inputs.lang == 'ko' && 'YT_REFRESH_KB_KO' || 'YT_REFRESH_KB' }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys, time, urllib.parse, urllib.request
+          cid, sec = os.environ["YT_CLIENT_ID"].strip(), os.environ["YT_CLIENT_SECRET"].strip()
+          def post(url, data):
+              req = urllib.request.Request(url, urllib.parse.urlencode(data).encode())
+              try: return json.load(urllib.request.urlopen(req, timeout=30))
+              except urllib.error.HTTPError as e: return json.load(e)
+          end = time.time() + 900; iv = int(os.environ.get("INTERVAL") or 5)
+          while time.time() < end:
+              time.sleep(iv)
+              t = post("https://oauth2.googleapis.com/token", {"client_id": cid, "client_secret": sec, "device_code": os.environ["DEVICE_CODE"],
+                                                               "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+              if t.get("refresh_token"):
+                  rt = t["refresh_token"]; print(f"::add-mask::{rt}")
+                  req = urllib.request.Request("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+                                               headers={"Authorization": f"Bearer {t['access_token']}"})
+                  ch = (json.load(urllib.request.urlopen(req, timeout=30)).get("items") or [{}])[0].get("snippet", {})
+                  print("channel:", ch.get("title"), ch.get("customUrl"))
+                  if (ch.get("customUrl") or "").lstrip("@").lower() != os.environ["HANDLE"]:
+                      sys.exit(f"That's not the @{os.environ['HANDLE']} channel. Nothing saved: run again and pick the right channel.")
+                  subprocess.run(["gh", "secret", "set", os.environ["SECRET"], "--repo", os.environ["REPO"]], input=rt.encode(), check=True)
+                  print(os.environ["SECRET"], "saved"); sys.exit(0)
+              if t.get("error") == "slow_down": iv += 5
+              elif t.get("error") != "authorization_pending": sys.exit(f"failed: {t}")
+          sys.exit("timed out: run again")
+          PY

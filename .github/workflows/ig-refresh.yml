@@ -1,0 +1,48 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: instagram-token-refresh
+# Every Monday: checks KB_IG_TOKEN still posts as @kbeautytopshelf. Instagram-login tokens (IGAA) are refreshed and saved
+# (needs KB_REPO_TOKEN). Unified-login tokens (EAA) can't be refreshed here: the run fails 14 days before one ends, so GitHub emails a heads-up.
+on:
+  schedule: [{ cron: "23 16 * * 1" }]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.KB_REPO_TOKEN }}
+          KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys, urllib.parse, urllib.request
+          tok = os.environ.get("KB_IG_TOKEN", "").strip()
+          if not tok or not os.environ.get("GH_TOKEN"): print("not connected yet, skipped"); sys.exit(0)
+          def get(u):
+              try: return json.load(urllib.request.urlopen(u, timeout=30))
+              except urllib.error.HTTPError as e: return json.load(e)
+          if tok.startswith("EAA"):  # token from Meta's unified login: check it on the Facebook address and see when it ends
+              B = "https://graph.facebook.com/v21.0"
+              me = get(f"{B}/17841461735647677?" + urllib.parse.urlencode({"fields": "username", "access_token": tok}))
+              print("account:", me.get("username"), me.get("error", {}).get("message", ""))
+              if me.get("username") != "kbeautytopshelf": sys.exit("KB_IG_TOKEN is not a working @kbeautytopshelf token")
+              d = get(f"{B}/debug_token?" + urllib.parse.urlencode({"input_token": tok, "access_token": tok})).get("data", {})
+              import time
+              exp = d.get("data_access_expires_at") or 0; end = d.get("expires_at") or 0
+              for name, t in (("token", end), ("data access", exp)):
+                  print(f"{name} ends:", "never" if not t else time.strftime("%Y-%m-%d", time.gmtime(t)))
+              soon = [t for t in (end, exp) if t and t - time.time() < 14 * 86400]
+              if soon: sys.exit("KB_IG_TOKEN ends within 14 days: make a new one in Meta (API setup with Unified login) and update the secret")
+              sys.exit(0)
+          me = get("https://graph.instagram.com/v21.0/me?" + urllib.parse.urlencode({"fields": "username,account_type", "access_token": tok}))
+          print("account:", me.get("username"), me.get("account_type"), "error:" if "error" in me else "", me.get("error", {}).get("message", ""))
+          if me.get("username") != "kbeautytopshelf": sys.exit("KB_IG_TOKEN is not a working @kbeautytopshelf token")
+          j = get("https://graph.instagram.com/refresh_access_token?" + urllib.parse.urlencode({"grant_type": "ig_refresh_token", "access_token": tok}))
+          if "access_token" not in j: print("token works; not refreshed yet:", j.get("error", {}).get("message", j)); sys.exit(0)
+          new = j["access_token"]; print(f"::add-mask::{new}")
+          subprocess.run(["gh", "secret", "set", "KB_IG_TOKEN", "--repo", os.environ["REPO"]], input=new.encode(), check=True)
+          print("KB_IG_TOKEN refreshed, good for", int(j.get("expires_in", 0)) // 86400, "days")
+          PY

@@ -1,0 +1,38 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: yt-thumbs
+# Sets the cover card (social/<date>/cover.jpg) as the thumbnail of every Short listed in data/social/*.json.
+# Works once the @kbeautytopshelf channel is phone-verified; before that YouTube refuses custom thumbnails. Prints no token.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  thumbs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, urllib.parse, urllib.request
+          t = json.load(urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", urllib.parse.urlencode({
+              "client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
+              "refresh_token": os.environ["YT_REFRESH_KB"], "grant_type": "refresh_token"}).encode()), timeout=30))["access_token"]
+          ch = json.load(urllib.request.urlopen(urllib.request.Request("https://www.googleapis.com/youtube/v3/channels?part=snippet,status&mine=true",
+              headers={"Authorization": "Bearer " + t}), timeout=30))["items"][0]
+          print("channel:", ch["snippet"].get("customUrl"), "| longUploadsStatus:", ch.get("status", {}).get("longUploadsStatus"))
+          if ch["snippet"].get("customUrl") != "@kbeautytopshelf": raise SystemExit("not the K-Beauty Top Shelf channel")
+          for f in sorted(glob.glob("data/social/*.json")):
+              d = json.load(open(f)); vid = (d.get("youtube") or {}).get("id"); cov = f"social/{d['date']}/cover.jpg"
+              if not vid or not os.path.exists(cov): continue
+              req = urllib.request.Request(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={vid}&uploadType=media",
+                                           data=open(cov, "rb").read(), headers={"Authorization": "Bearer " + t, "Content-Type": "image/jpeg"}, method="POST")
+              try: urllib.request.urlopen(req, timeout=60); print(vid, d["date"], "thumbnail = cover card")
+              except urllib.error.HTTPError as e: print(vid, d["date"], "refused:", json.loads(e.read()).get("error", {}).get("message", "")[:160])
+          PY

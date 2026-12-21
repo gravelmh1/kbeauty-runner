@@ -1,0 +1,38 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: gemini-test
+# Test only: Gemini writes one post draft. Nothing is published or committed.
+# Result: Actions run > Artifacts > gemini-draft (post.json, checks.json, preview page).
+on:
+  workflow_dispatch:
+    inputs:
+      kind: { description: "mon / wed / fri", type: choice, options: [mon, wed, fri], default: wed }
+      category: { description: "category", type: string, default: "toner pads" }
+permissions:
+  contents: read
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install pillow
+      - name: Gemini writes the draft
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python3 tools/auto/gemini_draft.py --kind "${{ inputs.kind }}" --category "${{ inputs.category }}" --out out
+      - name: Build a preview with the draft (local only)
+        if: always()
+        run: |
+          if [ -f out/post.json ]; then cp out/post.json posts/9999-gemini-test.json; python3 build.py --drafts > out/build.log 2>&1 || echo "BUILD FAILED (accessibility check or bad HTML)" >> out/build.log; cat out/build.log; cp -r site out/site || true; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gemini-draft
+          path: out/
