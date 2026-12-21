@@ -1,0 +1,41 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: recaption
+# 형 12/21: shorter captions on the Shorts/Reels already posted. Updates the YouTube descriptions (English and Korean);
+# Instagram can't change a posted caption by API, so the new captions are saved in the data files to paste by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run: { description: "test: print the new captions, change nothing", type: boolean, default: true }
+permissions:
+  contents: write
+concurrency: { group: ko-publish, cancel-in-progress: false }
+jobs:
+  recaption:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install requests
+      - name: New captions
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
+          YT_REFRESH_KB_KO: ${{ secrets.YT_REFRESH_KB_KO }}
+        run: python3 tools/social/recaption.py ${{ inputs.dry_run == true && '--dry-run' || '' }}
+      - name: Push
+        if: inputs.dry_run != true
+        run: |
+          git config user.name "kbeauty-auto"
+          git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add data/social data/social-ko
+          git diff --cached --quiet && exit 0
+          git commit -m "Shorter Short/Reel captions (형 12/21)"
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase -q origin main; sleep 5; done
+          exit 1
