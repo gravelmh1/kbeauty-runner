@@ -1,0 +1,34 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: ko-catchup
+# 형 12/21: five more Korean Shorts/Reels from posts that have none yet. Gemini's free limit ran out on 12/20 PT,
+# so this runs once right after it resets and makes + uploads them one at a time (each goes through social-ko and its checks).
+on:
+  schedule:
+    - cron: "25 8 21 12 *"   # 12:25 AM Pacific on Dec 21 only
+  workflow_dispatch:
+    inputs:
+      posts: { description: "Korean post files (space separated)", type: string, default: "" }
+permissions:
+  actions: write
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      POSTS: ${{ inputs.posts || 'posts-ko/2026-12-16-korea-trending-toner-pads.json posts-ko/2026-12-20-best-korean-serums-hwahae-ranking.json posts-ko/2026-12-14-korea-top-sunscreens-2026.json posts-ko/2026-12-15-amazon-top-korean-sunscreens.json' }}
+    steps:
+      - name: One Korean Short at a time
+        run: |
+          R=${{ github.repository }}
+          busy(){ gh api "repos/$R/actions/workflows/social-ko.yml/runs?per_page=10" --jq '[.workflow_runs[]|select(.status!="completed")]|length'; }
+          for p in $POSTS; do
+            while [ "$(busy)" -gt 0 ]; do sleep 20; done
+            gh api -X POST repos/$R/actions/workflows/social-ko.yml/dispatches -f ref=main -f "inputs[post]=$p" -f 'inputs[dry_run]=false' -f 'inputs[only]=' -f 'inputs[replace]=false'
+            sleep 20
+            id=$(gh api "repos/$R/actions/workflows/social-ko.yml/runs?per_page=1" --jq '.workflow_runs[0].id')
+            while [ "$(gh api repos/$R/actions/runs/$id --jq .status)" != "completed" ]; do sleep 30; done
+            echo "$p: $(gh api repos/$R/actions/runs/$id --jq .conclusion) (run $id)"
+          done
