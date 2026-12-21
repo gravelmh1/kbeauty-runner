@@ -1,5 +1,6 @@
 # Made from gravelmh1/red-denva-market-brief by kbeauty-blog's tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and the runner's sync copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: RD · Build US category home
 
 on:

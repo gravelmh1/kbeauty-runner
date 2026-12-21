@@ -1,5 +1,6 @@
 # Made from gravelmh1/red-denva-market-brief by kbeauty-blog's tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and the runner's sync copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: RD · Import Claude briefs (KR·US)
 
 # 한국 모닝(07:00 KST)·마감(16:00 KST) 브리프 카드는 reddenva-weather 가 만들고 Instagram·Threads 에도 올린다.

@@ -1,5 +1,6 @@
 # Made from gravelmh1/red-denva-market-brief by kbeauty-blog's tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and the runner's sync copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: RD · Daily data pages (검색 유입용 시세 페이지)
 
 # DDR5 현물가 · GPU 임대료 · 외국인 선물 · 국고채/美 10년 금리 고정 페이지를 매일 갱신하고 사이트맵을 다시 만든다.
