@@ -1,0 +1,44 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: sample-short
+# 형 12/20: a private SAMPLE Short for a possible new Coupang channel (tools/oneoff/coupang_sample.py).
+# Uploads nothing: the video is kept as this run's artifact for 형 to look at.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pillow numpy requests onnxruntime cairosvg
+      - uses: actions/cache@v4
+        with: { path: ~/st3, key: st3-voice-multi-0.1.1 }
+      - name: Get the Red Denva voice model
+        run: |
+          if [ ! -f ~/st3/tts.json ]; then
+            mkdir -p ~/st3 /tmp/vp && cd /tmp/vp
+            for p in @3sln/donki-lle-voice-multi@0.1.1 @3sln/donki-lle-voice-multi-2@0.1.1 @3sln/donki-lle-voice-multi-3@0.1.1; do
+              f=$(npm pack -q "$p" | tail -1); d="${f%.tgz}"; mkdir -p "$d" && tar xzf "$f" -C "$d"; done
+            python3 "$GITHUB_WORKSPACE/tools/social/voice/decode_voice.py" /tmp/vp ~/st3
+          fi
+      - name: Make the sample Short
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python3 tools/oneoff/coupang_sample.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-short
+          path: |
+            out/sample/sample-short.mp4
+            out/sample/short-raw.mp4.f*.png
+          retention-days: 7
