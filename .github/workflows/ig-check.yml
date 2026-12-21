@@ -1,43 +1,35 @@
 # Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and sync-runner copies it over.
 name: instagram-token-check
-# Says what kind of token KB_IG_TOKEN is and which Instagram account it reaches. Prints no token.
+# Read-only: for the English and the Korean Instagram token, says which account it reaches and whether it can still
+# read recent posts and the publishing limit. Posts nothing, prints no token.
 on:
   workflow_dispatch:
-    inputs:
-      ig_id: {description: "Instagram account id (number)", required: false}
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
       - env:
           KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
-          IG_ID: ${{ inputs.ig_id }}
+          KB_KO_IG_TOKEN: ${{ secrets.KB_KO_IG_TOKEN }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.parse, urllib.request
-          raw = os.environ.get("KB_IG_TOKEN", ""); tok = raw.strip()
-          print("kind:", tok[:3], "| length:", len(tok), "| spaces/newlines inside:", any(c.isspace() for c in tok), "| outer whitespace:", raw != tok)
-          def get(host, path, **q):
-              q["access_token"] = tok
-              try: return json.load(urllib.request.urlopen(f"https://{host}/v21.0/{path}?" + urllib.parse.urlencode(q), timeout=30))
-              except urllib.error.HTTPError as e: return json.load(e)
-          def show(label, j): print(label, json.dumps(j.get("error", {}).get("message") if "error" in j else j)[:900])
-          show("ig /me:", get("graph.instagram.com", "me", fields="user_id,username,account_type"))
-          show("fb /me:", get("graph.facebook.com", "me", fields="id,name"))
-          show("fb /me bare:", get("graph.facebook.com", "me"))
-          show("fb /me ig fields:", get("graph.facebook.com", "me", fields="id,username,user_id,name,account_type"))
-          show("fb /me/instagram_accounts:", get("graph.facebook.com", "me/instagram_accounts", fields="id,username"))
-          b = get("graph.facebook.com", "me/businesses", fields="id,name")
-          show("fb /me/businesses:", b)
-          for biz in b.get("data", []):
-              show("  owned IG:", get("graph.facebook.com", f"{biz['id']}/instagram_business_accounts", fields="id,username"))
-              show("  owned IG2:", get("graph.facebook.com", f"{biz['id']}/owned_instagram_accounts", fields="id,username"))
-          show("fb /me/permissions:", get("graph.facebook.com", "me/permissions"))
-          if os.environ.get("IG_ID"):
-              show("fb ig id:", get("graph.facebook.com", os.environ["IG_ID"].strip(), fields="id,username,name"))
-              show("fb ig limit:", get("graph.facebook.com", os.environ["IG_ID"].strip() + "/content_publishing_limit"))
-          show("fb /me/accounts:", get("graph.facebook.com", "me/accounts", fields="name,instagram_business_account{id,username}"))
+          import json, os, urllib.parse, urllib.request, urllib.error
+          for name in ("KB_IG_TOKEN", "KB_KO_IG_TOKEN"):
+              tok = os.environ.get(name, "").strip()
+              print(f"== {name}: set={bool(tok)}")
+              if not tok: continue
+              def get(path, **q):
+                  q["access_token"] = tok
+                  try: return json.load(urllib.request.urlopen(f"https://graph.instagram.com/v21.0/{path}?" + urllib.parse.urlencode(q), timeout=30))
+                  except urllib.error.HTTPError as e:
+                      try: return json.load(e)
+                      except Exception: return {"error": {"message": f"HTTP {e.code}"}}
+              def show(label, j): print("  " + label, json.dumps(j.get("error", {}) if "error" in j else j, ensure_ascii=False)[:500])
+              me = get("me", fields="user_id,username,account_type"); show("me:", me)
+              show("recent media:", get("me/media", fields="id,timestamp,media_product_type", limit=2))
+              if me.get("user_id"): show("publishing limit:", get(f"{me['user_id']}/content_publishing_limit"))
           PY
