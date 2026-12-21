@@ -1,5 +1,6 @@
 # Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: instagram-token-check
 # Read-only: for the English and the Korean Instagram token, says which account it reaches and whether it can still
 # read recent posts and the publishing limit. Posts nothing, prints no token.

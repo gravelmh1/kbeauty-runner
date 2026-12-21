@@ -1,5 +1,6 @@
 # Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: highlight
 # 형 12/20: highlighter-pen marks (style C) on the key phrases of each post, English and Korean.
 # Runs after the English daily post goes live; the Korean copy gets its marks inside ko-publish.

@@ -1,5 +1,6 @@
 # Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: sample-short
 # 형 12/20: a private SAMPLE Short for a possible new Coupang channel (tools/oneoff/coupang_sample.py).
 # Uploads nothing: the video is kept as this run's artifact for 형 to look at.

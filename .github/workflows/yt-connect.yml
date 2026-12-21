@@ -1,5 +1,6 @@
 # Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: youtube-connect
 # Connect the K-Beauty Top Shelf YouTube channel (once). Run it, open google.com/device, type the 8-letter code
 # from the "code" job's log, pick the K-Beauty Top Shelf channel and allow. The "wait" job saves YT_REFRESH_KB

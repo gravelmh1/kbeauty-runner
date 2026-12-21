@@ -1,5 +1,6 @@
 # Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: ko-catchup
 # 형 12/21: five more Korean Shorts/Reels from posts that have none yet. Gemini's free limit ran out on 12/20 PT,
 # so this runs once right after it resets and makes + uploads them one at a time (each goes through social-ko and its checks).
