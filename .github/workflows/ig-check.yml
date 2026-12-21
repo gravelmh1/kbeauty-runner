@@ -18,18 +18,21 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, urllib.parse, urllib.request, urllib.error
-          for name in ("KB_IG_TOKEN", "KB_KO_IG_TOKEN"):
+          for name, uid in (("KB_IG_TOKEN", "17841461735647677"), ("KB_KO_IG_TOKEN", "17841438282355308")):
               tok = os.environ.get(name, "").strip()
-              print(f"== {name}: set={bool(tok)}")
+              fb = tok.startswith("EAA"); host = "graph.facebook.com" if fb else "graph.instagram.com"
+              print(f"== {name}: set={bool(tok)} kind={'facebook-login' if fb else 'instagram-login'}")
               if not tok: continue
               def get(path, **q):
                   q["access_token"] = tok
-                  try: return json.load(urllib.request.urlopen(f"https://graph.instagram.com/v21.0/{path}?" + urllib.parse.urlencode(q), timeout=30))
+                  try: return json.load(urllib.request.urlopen(f"https://{host}/v21.0/{path}?" + urllib.parse.urlencode(q), timeout=30))
                   except urllib.error.HTTPError as e:
                       try: return json.load(e)
                       except Exception: return {"error": {"message": f"HTTP {e.code}"}}
               def show(label, j): print("  " + label, json.dumps(j.get("error", {}) if "error" in j else j, ensure_ascii=False)[:500])
-              me = get("me", fields="user_id,username,account_type"); show("me:", me)
-              show("recent media:", get("me/media", fields="id,timestamp,media_product_type", limit=2))
-              if me.get("user_id"): show("publishing limit:", get(f"{me['user_id']}/content_publishing_limit"))
+              acct = uid if fb else "me"
+              me = get(acct, fields="username" if fb else "user_id,username,account_type"); show("account:", me)
+              show("recent media:", get(f"{acct}/media", fields="id,timestamp,media_product_type", limit=2))
+              show("publishing limit:", get(f"{uid if fb else me.get('user_id', 'me')}/content_publishing_limit"))
+              if fb: show("token debug:", get("debug_token", input_token=tok))
           PY
