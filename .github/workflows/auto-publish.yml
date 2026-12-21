@@ -44,6 +44,12 @@ jobs:
           FORCE_TOPIC: ${{ inputs.topic }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: python3 tools/auto/publish.py
+      - name: Stylevana links and product photos from the Awin feed (형 12/21)
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          AWIN_FEEDLIST_URL: ${{ secrets.AWIN_FEEDLIST_URL }}
+        run: python3 tools/awin_feed.py
       - name: Official brand videos under each product card (형 12/21)
         continue-on-error: true
         timeout-minutes: 4

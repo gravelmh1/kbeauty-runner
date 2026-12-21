@@ -1,0 +1,38 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+name: awin-feed
+# 형 12/21: Stylevana approved on Awin. Reads the shop's Awin product feed and matches the products on the English
+# posts: product-level Awin link + the shop's own product photo (data/shop-links-en.json). Old posts get them too.
+# Needs the secret AWIN_FEEDLIST_URL (Awin > Toolbox > Create-a-Feed > Feed List Download, 형 adds it once).
+# Without it nothing changes and the cards keep their Stylevana search links. The key never shows in the logs.
+on:
+  schedule:
+    - cron: "23 16 * * *"   # 8:23 AM Pacific, before the morning post
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: auto-publish, cancel-in-progress: false }
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - name: Match the blog's products in the shop's feed
+        env:
+          AWIN_FEEDLIST_URL: ${{ secrets.AWIN_FEEDLIST_URL }}
+        run: python3 tools/awin_feed.py
+      - run: python3 build.py
+      - name: Push
+        run: |
+          git config user.name "kbeauty-auto"
+          git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add data/shop-links-en.json site
+          git diff --cached --quiet && exit 0
+          git commit -m "Stylevana links and product photos from the Awin feed"
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase -X theirs -q origin main; python3 build.py && git add -A site && (git diff --cached --quiet || git commit -q --amend --no-edit); sleep 5; done
+          exit 1
