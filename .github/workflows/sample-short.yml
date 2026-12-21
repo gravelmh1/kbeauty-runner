@@ -35,6 +35,12 @@ jobs:
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python3 tools/oneoff/coupang_sample.py
+      - name: Keep the sample in the private repo (branch sample-out) so it can be shown to 형
+        run: |
+          mkdir -p /tmp/s && cp out/sample/sample-short.mp4 out/sample/short-raw.mp4.f*.png /tmp/s/
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          git checkout -q --orphan sample-out && git rm -rq --cached . && git clean -fdq -e out
+          cp /tmp/s/* . && git add sample-short.mp4 short-raw.mp4.f*.png && git commit -qm "sample Short" && git push -qf origin sample-out
       - uses: actions/upload-artifact@v4
         with:
           name: sample-short
