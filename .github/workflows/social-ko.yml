@@ -103,5 +103,6 @@ jobs:
         if: always() && steps.gate.outputs.go == 'true' && env.IS_TEST != 'true'
         run: |
           git add data/social-ko || true
+          python3 build.py && git add -A site || true   # the post links to its new Short and Reel
           git commit -m "Korean upload links for ${{ steps.make.outputs.date }}" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
