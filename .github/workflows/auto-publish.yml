@@ -51,6 +51,14 @@ jobs:
         env:
           AWIN_FEEDLIST_URL: ${{ secrets.AWIN_FEEDLIST_URL }}
         run: python3 tools/awin_feed.py
+      - name: Olive Young US links from Rakuten (blog only, 12/21)
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          RAKUTEN_CLIENT_ID: ${{ secrets.RAKUTEN_CLIENT_ID }}
+          RAKUTEN_CLIENT_SECRET: ${{ secrets.RAKUTEN_CLIENT_SECRET }}
+          RAKUTEN_SID: ${{ secrets.RAKUTEN_SID }}
+        run: python3 tools/rakuten_products.py
       - name: Official brand videos under each product card (형 12/21)
         continue-on-error: true
         timeout-minutes: 4

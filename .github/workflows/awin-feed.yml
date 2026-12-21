@@ -27,6 +27,13 @@ jobs:
         env:
           AWIN_FEEDLIST_URL: ${{ secrets.AWIN_FEEDLIST_URL }}
         run: python3 tools/awin_feed.py
+      - name: Olive Young US products from Rakuten's product search (blog only; needs the three RAKUTEN_ secrets)
+        continue-on-error: true
+        env:
+          RAKUTEN_CLIENT_ID: ${{ secrets.RAKUTEN_CLIENT_ID }}
+          RAKUTEN_CLIENT_SECRET: ${{ secrets.RAKUTEN_CLIENT_SECRET }}
+          RAKUTEN_SID: ${{ secrets.RAKUTEN_SID }}
+        run: python3 tools/rakuten_products.py
       - run: python3 build.py
       - name: Push
         run: |
