@@ -30,12 +30,11 @@ jobs:
         run: |
           if [ "$CONNECTED" = "true" ] || [ "$IS_TEST" = "true" ]; then echo "go=true" >> $GITHUB_OUTPUT; else echo "Korean YouTube/Instagram not connected yet: nothing made"; echo "go=false" >> $GITHUB_OUTPUT; fi
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
         with:
           repository: gravelmh1/kbeauty-blog
           ref: main
           token: ${{ secrets.KB_REPO_TOKEN }}
-        if: steps.gate.outputs.go == 'true'
-        with: { ref: main }
       - if: steps.gate.outputs.go == 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - uses: actions/setup-python@v5
