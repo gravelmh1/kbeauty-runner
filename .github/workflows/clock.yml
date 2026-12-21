@@ -1,0 +1,29 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: clock
+# 형 12/21: GitHub doesn't fire this repo's schedules, so this job starts each workflow at its cron times itself
+# (tools/runner/clock.py in kbeauty-blog) and hands over to a fresh copy before the 6-hour job limit.
+on:
+  workflow_dispatch:
+  schedule: [{ cron: "*/30 * * * *" }]   # only a backup, in case GitHub's schedules start working
+permissions:
+  actions: write
+  contents: read
+concurrency: { group: clock, cancel-in-progress: false }
+jobs:
+  clock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+          path: kb
+          sparse-checkout: tools/runner
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u kb/tools/runner/clock.py
