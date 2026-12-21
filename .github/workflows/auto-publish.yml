@@ -44,6 +44,10 @@ jobs:
           FORCE_TOPIC: ${{ inputs.topic }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: python3 tools/auto/publish.py
+      - name: Official brand videos under each product card (형 12/21)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python3 tools/auto/add_videos.py
       - name: Build the site (stops here if the accessibility check fails)
         run: python3 build.py
       - name: Show the post (test runs)

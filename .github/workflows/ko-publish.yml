@@ -43,6 +43,10 @@ jobs:
           [ "${{ inputs.dry_run }}" = "true" ] && args="$args --dry"
           if [ "${{ inputs.all }}" = "true" ]; then args="--all"; [ "${{ inputs.dry_run }}" = "true" ] && args="$args --dry" || true; fi
           python3 tools/auto/localize_ko.py $args
+      - name: Official brand videos under each product card (형 12/21)
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python3 tools/auto/add_videos.py
       - name: Build the site (stops here if the accessibility check fails)
         run: python3 build.py
       - name: Show the Korean post (test runs)
