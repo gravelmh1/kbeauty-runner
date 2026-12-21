@@ -15,7 +15,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with: { path: runner }
+        with:
+          path: runner
+          token: ${{ secrets.KB_REPO_TOKEN }}   # the built-in token may not change workflow files
       - uses: actions/checkout@v4
         with:
           repository: gravelmh1/kbeauty-blog
