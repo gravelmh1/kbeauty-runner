@@ -7,6 +7,8 @@ name: tip
 # the Red Denva voice. One Gemini request per language. Information only: no product, brand, shop, price or ad label.
 # mode sample = make both videos and put them on the blog under social/tip-sample-*/ for 형 to look at; nothing is uploaded.
 on:
+  schedule:
+    - cron: "41 2 * * *"   # 6:41 PM Pacific (PST) every day, 형 12/22 "해"; English then Korean in one run
   workflow_dispatch:
     inputs:
       mode: { description: "post (make + upload) / sample (make, put on the blog for a look, upload nothing)", type: string, default: "post" }
