@@ -1,0 +1,115 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: tip
+# 형 12/22 ("2번으로 하자", "방송처럼 퀄리티있게"): a third daily piece in English and Korean, a Short + Reel only (no new post).
+# One tip from a post already on the blog, as a ~30 s explainer: stock footage, animated explainer drawings, subtitles,
+# the Red Denva voice. One Gemini request per language. Information only: no product, brand, shop, price or ad label.
+# mode sample = make both videos and put them on the blog under social/tip-sample-*/ for 형 to look at; nothing is uploaded.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: "post (make + upload) / sample (make, put on the blog for a look, upload nothing)", type: string, default: "post" }
+      lang: { description: "en / ko / both", type: string, default: "both" }
+      post: { description: "test only: post file to take the tip from (empty = pick automatically)", type: string, default: "" }
+      only: { description: "youtube / instagram (empty = both)", type: string, default: "" }
+permissions:
+  contents: write
+concurrency: { group: tip, cancel-in-progress: false }
+jobs:
+  tip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pillow numpy requests onnxruntime cairosvg
+      - uses: actions/cache@v4
+        with: { path: ~/st3, key: st3-voice-multi-0.1.1 }
+      - name: Get the Red Denva voice model
+        run: |
+          if [ ! -f ~/st3/tts.json ]; then
+            mkdir -p ~/st3 /tmp/vp && cd /tmp/vp
+            for p in @3sln/donki-lle-voice-multi@0.1.1 @3sln/donki-lle-voice-multi-2@0.1.1 @3sln/donki-lle-voice-multi-3@0.1.1; do
+              f=$(npm pack -q "$p" | tail -1); d="${f%.tgz}"; mkdir -p "$d" && tar xzf "$f" -C "$d"; done
+            python3 "$GITHUB_WORKSPACE/tools/social/voice/decode_voice.py" /tmp/vp ~/st3
+          fi
+      - uses: actions/cache@v4
+        with: { path: ~/pretendard, key: pretendard-1.3.9 }
+      - name: Korean subtitle font (Pretendard, SIL Open Font License)
+        run: |
+          if [ ! -f ~/pretendard/Pretendard-Bold.otf ]; then
+            mkdir -p ~/pretendard /tmp/pt && cd /tmp/pt
+            curl -sSL -o p.zip https://github.com/orioncactus/pretendard/releases/download/v1.3.9/Pretendard-1.3.9.zip
+            unzip -q -o p.zip 'public/static/Pretendard-Bold.otf' 'public/static/Pretendard-ExtraBold.otf' 'LICENSE.txt' || unzip -q -o p.zip
+            find . -name 'Pretendard-Bold.otf' -exec cp {} ~/pretendard/ \; ; find . -name 'Pretendard-ExtraBold.otf' -exec cp {} ~/pretendard/ \;
+          fi
+          cp ~/pretendard/*.otf tools/social/fonts/ && ls tools/social/fonts
+      - name: Make the tip videos
+        id: make
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          ST3_DIR: /home/runner/st3
+        run: |
+          set -e
+          langs="${{ inputs.lang }}"; [ -z "$langs" ] || [ "$langs" = "both" ] && langs="en ko"
+          s=""; [ "${{ inputs.mode }}" = "sample" ] && s="--sample"
+          p=""; [ -n "${{ inputs.post }}" ] && p="--post ${{ inputs.post }}"
+          made=""
+          for l in $langs; do
+            if python3 tools/social/tip.py --lang $l $s $p; then made="$made $l"; else echo "::warning::$l tip not made"; fi
+          done
+          echo "made=$made" >> $GITHUB_OUTPUT
+          [ -n "$made" ]
+      - name: Sample - put the videos on the blog for a look (nothing uploaded)
+        if: inputs.mode == 'sample'
+        run: |
+          for l in ${{ steps.make.outputs.made }}; do
+            m=social; [ $l = ko ] && m=social-ko
+            src=$(ls -d $m/*-tip | tail -1); rm -rf $m/tip-sample-$l; mv "$src" $m/tip-sample-$l
+            mkdir -p $m/tip-sample-$l/frames && cp out/tip/$l/tip-raw.mp4.f*.jpg $m/tip-sample-$l/frames/ 2>/dev/null || true
+          done
+          python3 build.py
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add social social-ko site; git commit -m "Tip Short samples" || exit 0
+          for i in 1 2 3; do git pull --rebase -q -X theirs && git push && break; sleep 5; done
+      - name: Build and push, so the videos are public on the blog
+        if: inputs.mode != 'sample'
+        run: |
+          python3 build.py
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add social social-ko data site; git commit -m "Tip Shorts" || true
+          for i in 1 2 3; do git pull --rebase -q -X theirs && git push && break; sleep 5; done
+      - name: Upload to YouTube and Instagram
+        if: inputs.mode != 'sample'
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
+          KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
+          YT_REFRESH_KB_KO: ${{ secrets.YT_REFRESH_KB_KO }}
+          KB_KO_IG_TOKEN: ${{ secrets.KB_KO_IG_TOKEN }}
+        run: |
+          o=""; [ -n "${{ inputs.only }}" ] && o="--only ${{ inputs.only }}"
+          rc=0
+          for l in ${{ steps.make.outputs.made }}; do
+            d=data/social; [ $l = ko ] && d=data/social-ko
+            stem=$(ls $d/*-tip.json | tail -1 | xargs basename | sed 's/\.json$//')
+            python3 tools/social/upload.py --lang $l --date $stem $o || rc=1
+          done
+          exit $rc
+      - name: Save the upload links
+        if: always() && inputs.mode != 'sample'
+        run: |
+          git add data/social data/social-ko || true
+          python3 build.py && git add -A site || true
+          git commit -m "Tip upload links" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
