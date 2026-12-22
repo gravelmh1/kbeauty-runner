@@ -34,6 +34,12 @@ jobs:
           ref: main
           token: ${{ secrets.KB_REPO_TOKEN }}
       - run: pip install pillow requests
+      - name: Today's date in Pacific time (Gemini's free limit resets at midnight there)
+        id: pt
+        run: echo "day=$(TZ=America/Los_Angeles date +%F)" >> "$GITHUB_OUTPUT"
+      - name: Was today's free Gemini limit already used up? (형 12/22, then this run skips instead of starting over)
+        uses: actions/cache/restore@v4
+        with: { path: gemini-day-out, key: "gemini-day-out-${{ steps.pt.outputs.day }}" }
       - name: Gemini writes the post and the checks run
         id: draft
         env:
@@ -45,6 +51,11 @@ jobs:
           FORCE_TOPIC: ${{ inputs.topic }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: python3 tools/auto/publish.py
+      - name: Remember for today's later runs that the free Gemini limit is used up
+        if: always() && hashFiles('gemini-day-out/*') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with: { path: gemini-day-out, key: "gemini-day-out-${{ steps.pt.outputs.day }}" }
       - name: Stylevana links and product photos from the Awin feed (형 12/21)
         continue-on-error: true
         timeout-minutes: 6
@@ -104,3 +115,15 @@ jobs:
     with:
       no_video: ${{ needs.post.outputs.social == 'pin' }}
     secrets: inherit
+  korean:
+    # 형 12/21: the Korean copy right after the English post. The runner's clock starts this workflow, and GitHub
+    # doesn't send "auto-publish finished" to ko-publish for runs that a workflow started, so this job starts it.
+    # No Gemini here: it only starts ko-publish.
+    needs: post
+    if: needs.post.outputs.slug != '' && inputs.dry_run != true && github.repository != 'gravelmh1/kbeauty-blog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { actions: write }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/ko-publish.yml/dispatches -f ref=main -f 'inputs[dry_run]=false'
