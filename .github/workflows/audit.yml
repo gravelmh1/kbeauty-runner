@@ -1,0 +1,36 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: audit
+# 형 12/22: one look a day over everything already live (blog EN+KR, Shorts, Reels). No AI.
+# Writes data/checks/audit.json + audit.md; the dashboard shows them. Nothing is sent anywhere.
+on:
+  schedule:
+    - cron: "30 0 * * *"   # 4:30 PM Pacific, after the day's posts and their Shorts
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: audit, cancel-in-progress: false }
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pillow requests
+      - name: Build the site and look it over
+        run: |
+          python3 build.py
+          python3 tools/auto/audit.py --online | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save the result
+        run: |
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add data/checks/audit.json data/checks/audit.md
+          git commit -m "Daily audit" || exit 0
+          for i in 1 2 3; do git pull --rebase -X theirs -q && git push && break; sleep 5; done
