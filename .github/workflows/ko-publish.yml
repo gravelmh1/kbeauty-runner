@@ -52,6 +52,9 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
         run: python3 tools/auto/add_videos.py
+      - name: Last look before it goes live (형 12/22) - wrong-type products out, a broken TOP 5 is held
+        if: steps.ko.outputs.slug != ''
+        run: python3 tools/auto/precheck.py --post "$(ls posts-ko/*${{ steps.ko.outputs.slug }}.json | head -1)"
       - name: Build the site (stops here if the accessibility check fails)
         run: python3 build.py
       - name: Show the Korean post (test runs)
@@ -64,7 +67,7 @@ jobs:
         run: |
           git config user.name "kbeauty-auto"
           git config user.email "kbeauty-auto@users.noreply.github.com"
-          git add posts-ko site
+          git add posts-ko site data/checks
           git commit -m "Korean edition: ${{ steps.ko.outputs.slug }}${{ inputs.all && ' and older posts' || '' }}"
           for i in 1 2 3 4; do
             git push && exit 0
@@ -73,6 +76,14 @@ jobs:
             sleep 5
           done
           exit 1
+      - name: Save the check note when the Korean post is held (형 12/22)
+        if: failure()
+        run: |
+          [ -d data/checks ] || exit 0
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          rm -rf /tmp/checks && cp -r data/checks /tmp/checks
+          git fetch -q origin main && git checkout -q -f -B hold origin/main && mkdir -p data && rm -rf data/checks && cp -r /tmp/checks data/checks
+          git add data/checks && git commit -q -m "Pre-publish check: Korean post held" && git push -q origin HEAD:main || true
   social:
     # the Korean Short + Reel (only once the Korean accounts are connected; see social-ko.yml)
     needs: ko

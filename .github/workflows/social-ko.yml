@@ -86,6 +86,9 @@ jobs:
           from PIL import Image; import io,base64
           im=Image.open('$f'); im.thumbnail((300,534)); b=io.BytesIO(); im.save(b,'WEBP',quality=55)
           s=base64.b64encode(b.getvalue()).decode(); [print(s[i:i+3000]) for i in range(0,len(s),3000)]"; echo "=====PHOTOEND====="; done
+      - name: Last look before it goes out (형 12/22) - a Short made with the wrong product type is held
+        if: steps.gate.outputs.go == 'true' && env.IS_TEST != 'true'
+        run: python3 tools/auto/precheck.py --social data/social-ko/${{ steps.make.outputs.date }}.json
       - name: Build and push, so the video is public on the blog
         if: steps.gate.outputs.go == 'true' && env.IS_TEST != 'true'
         run: |
@@ -109,7 +112,7 @@ jobs:
       - name: Save the upload links
         if: always() && steps.gate.outputs.go == 'true' && env.IS_TEST != 'true'
         run: |
-          git add data/social-ko || true
+          git add data/social-ko data/checks || true
           python3 build.py && git add -A site || true   # the post links to its new Short and Reel
           git commit -m "Korean upload links for ${{ steps.make.outputs.date }}" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
