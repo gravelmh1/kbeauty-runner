@@ -61,6 +61,7 @@ jobs:
         run: |
           set -e
           langs="${{ inputs.lang }}"; [ -z "$langs" ] || [ "$langs" = "both" ] && langs="en ko"
+          if [ "${{ inputs.mode }}" = "footage" ]; then python3 tools/social/tip.py --footage-test; exit 1; fi
           s=""; [ "${{ inputs.mode }}" = "sample" ] && s="--sample"
           p=""; [ -n "${{ inputs.post }}" ] && p="--post ${{ inputs.post }}"
           made=""
