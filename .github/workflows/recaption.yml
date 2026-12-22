@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run: { description: "test: print the new captions, change nothing", type: boolean, default: true }
+      push: { description: "only send one record's saved YouTube description as it is (e.g. ko/2026-12-21-top5)", type: string, default: "" }
 permissions:
   contents: write
 concurrency: { group: ko-publish, cancel-in-progress: false }
@@ -28,9 +29,9 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
           YT_REFRESH_KB_KO: ${{ secrets.YT_REFRESH_KB_KO }}
-        run: python3 tools/social/recaption.py ${{ inputs.dry_run == true && '--dry-run' || '' }}
+        run: python3 tools/social/recaption.py ${{ inputs.dry_run == true && '--dry-run' || '' }} ${{ inputs.push != '' && format('--push {0}', inputs.push) || '' }}
       - name: Push
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && inputs.push == ''
         run: |
           git config user.name "kbeauty-auto"
           git config user.email "kbeauty-auto@users.noreply.github.com"
