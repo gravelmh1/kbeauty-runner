@@ -44,6 +44,7 @@ jobs:
           KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
           KB_KO_IG_TOKEN: ${{ secrets.KB_KO_IG_TOKEN }}
           GA_SA_JSON: ${{ secrets.GA_SA_JSON }}
+          GA_REFRESH_TOKEN: ${{ secrets.GA_REFRESH_TOKEN }}
         run: python3 tools/dash/collect.py
       - name: Publish (one fresh commit on the dash branch, so the public history stays small)
         env:
