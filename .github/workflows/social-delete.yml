@@ -9,6 +9,7 @@ on:
     inputs:
       youtube_id: { description: "YouTube video id to delete", type: string, default: "" }
       instagram_id: { description: "Instagram media id to delete", type: string, default: "" }
+      lang: { description: "en = @kbeautytopshelf, ko = @kbeautytopshelf_kr", type: string, default: "en" }
 permissions:
   contents: read
 jobs:
@@ -19,7 +20,9 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
-          KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
+          KB_IG_TOKEN: ${{ inputs.lang == 'ko' && secrets.KB_KO_IG_TOKEN || secrets.KB_IG_TOKEN }}
+          YT_REFRESH_KB_KO: ${{ secrets.YT_REFRESH_KB_KO }}
+          LANG_IN: ${{ inputs.lang }}
           YT_ID: ${{ inputs.youtube_id }}
           IG_ID: ${{ inputs.instagram_id }}
         run: |
@@ -32,17 +35,19 @@ jobs:
               except urllib.error.HTTPError as e:
                   b = e.read(); return e.code, (json.loads(b) if b else {})
           fails = []
+          ko = os.environ.get("LANG_IN", "en") == "ko"
+          HANDLE = "kbeautytopshelf_kr" if ko else "kbeautytopshelf"
           yt = os.environ["YT_ID"].strip()
           if yt:
               s, t = call("https://oauth2.googleapis.com/token", urllib.parse.urlencode({"client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
-                          "refresh_token": os.environ["YT_REFRESH_KB"], "grant_type": "refresh_token"}).encode())
+                          "refresh_token": os.environ["YT_REFRESH_KB_KO" if ko else "YT_REFRESH_KB"], "grant_type": "refresh_token"}).encode())
               H = {"Authorization": "Bearer " + t["access_token"]}
               _, me = call("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", headers=H)
               _, v = call("https://www.googleapis.com/youtube/v3/videos?part=snippet&id=" + yt, headers=H)
               mine = me["items"][0]["id"]; items = v.get("items") or []
               if not items: fails.append(f"YouTube {yt}: not found")
-              elif items[0]["snippet"]["channelId"] != mine or me["items"][0]["snippet"].get("customUrl", "").lower() != "@kbeautytopshelf":
-                  fails.append(f"YouTube {yt}: not on @kbeautytopshelf, left alone")
+              elif items[0]["snippet"]["channelId"] != mine or me["items"][0]["snippet"].get("customUrl", "").lower().lstrip("@") != HANDLE:
+                  fails.append(f"YouTube {yt}: not on @{HANDLE}, left alone")
               else:
                   print("YouTube deleting:", items[0]["snippet"]["title"])
                   s, j = call("https://www.googleapis.com/youtube/v3/videos?id=" + yt, method="DELETE", headers=H)
@@ -53,7 +58,7 @@ jobs:
               B = "https://graph.facebook.com/v21.0" if tok.startswith("EAA") else "https://graph.instagram.com/v21.0"
               s, m = call(f"{B}/{ig}?" + urllib.parse.urlencode({"fields": "username,permalink,media_product_type", "access_token": tok}))
               print("Instagram media:", m.get("username"), m.get("permalink"), m.get("media_product_type"), m.get("error", {}).get("message", ""))
-              if m.get("username") != "kbeautytopshelf": fails.append(f"Instagram {ig}: not @kbeautytopshelf, left alone")
+              if m.get("username") != HANDLE: fails.append(f"Instagram {ig}: not @{HANDLE}, left alone")
               else:
                   s, j = call(f"{B}/{ig}?" + urllib.parse.urlencode({"access_token": tok}), method="DELETE")
                   print("Instagram delete:", s, j); (s >= 300 or not j.get("success", True)) and fails.append(f"Instagram delete {s}: {j.get('error', {}).get('message', j)}")
