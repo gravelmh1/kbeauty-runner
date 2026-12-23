@@ -38,5 +38,5 @@ jobs:
           git add data/social data/social-ko
           git diff --cached --quiet && exit 0
           git commit -m "Shorter Short/Reel captions (형 12/21)"
-          for i in 1 2 3 4; do git push && exit 0; git pull --rebase -q origin main; sleep 5; done
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase --autostash -q origin main; sleep 5; done
           exit 1

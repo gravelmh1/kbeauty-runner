@@ -83,14 +83,14 @@ jobs:
           python3 build.py
           git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
           git add social social-ko site; git commit -m "Tip Short samples" || exit 0
-          for i in 1 2 3; do git pull --rebase -q -X theirs && git push && break; sleep 5; done
+          for i in 1 2 3; do git pull --rebase --autostash -q -X theirs && git push && break; sleep 5; done
       - name: Build and push, so the videos are public on the blog
         if: inputs.mode != 'sample'
         run: |
           python3 build.py
           git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
           git add social social-ko data site; git commit -m "Tip Shorts" || true
-          for i in 1 2 3; do git pull --rebase -q -X theirs && git push && break; sleep 5; done
+          for i in 1 2 3; do git pull --rebase --autostash -q -X theirs && git push && break; sleep 5; done
       - name: Upload to YouTube and Instagram
         if: inputs.mode != 'sample'
         env:
@@ -115,4 +115,4 @@ jobs:
           git add data/social data/social-ko || true
           python3 build.py && git add -A site || true
           git commit -m "Tip upload links" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
+          for i in 1 2 3; do git pull --rebase --autostash -q && git push && break; sleep 5; done
