@@ -1,0 +1,36 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: seo-check
+# 형 12/23: how Google sees the blog (Search Console, read-only account): index state of every sitemap URL, sitemaps,
+# 28-day queries. Writes data/checks/seo.json + seo.md here. Logs are public, so the script prints counts only.
+on:
+  schedule:
+    - cron: "40 15 * * 1"   # Mondays 7:40 AM Pacific
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: seo-check, cancel-in-progress: false }
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install -q requests cryptography pillow
+      - name: Build the sitemap and ask Google
+        env:
+          GA_SA_JSON: ${{ secrets.GA_SA_JSON }}
+        run: |
+          python3 build.py > /dev/null
+          python3 tools/seo/gsc_check.py
+      - name: Save the result
+        run: |
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add data/checks/seo.json data/checks/seo.md
+          git commit -m "Google check" || exit 0
+          for i in 1 2 3; do git pull --rebase -X theirs -q && git push && break; sleep 5; done
