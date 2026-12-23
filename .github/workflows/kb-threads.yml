@@ -1,0 +1,47 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: kb-threads
+# 형 12/23 "케이뷰티도 스레드… 해봐": K-Beauty Top Shelf on Threads (EN @kbeautytopshelf, KR @kbeautytopshelf_kr).
+# Pulled from what's already made, no AI: the day's skin-tip Short (daily), a worry question on Tue/Fri posts, a Sunday poll.
+# Our own blog and channel links only. Tokens KB_THREADS_TOKEN_EN / KB_THREADS_TOKEN_KO; a missing token skips that language.
+on:
+  schedule:
+    - cron: "30 3 * * *"     # tip: 7:30 PM Pacific, after the 6:41 PM tip Shorts
+    - cron: "30 20 * * 2,5"  # question: Tue/Fri 12:30 PM Pacific, after the day's post
+    - cron: "0 19 * * 0"     # poll: Sun 11 AM Pacific
+  workflow_dispatch:
+    inputs:
+      kind: { description: "tip / question / poll", type: string, default: "tip" }
+      lang: { description: "en / ko / both", type: string, default: "both" }
+      dry_run: { description: "print only", type: boolean, default: true }
+permissions:
+  contents: write
+concurrency: { group: kb-threads, cancel-in-progress: false }
+jobs:
+  threads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install -q requests pillow
+      - name: Post
+        env:
+          KB_THREADS_TOKEN_EN: ${{ secrets.KB_THREADS_TOKEN_EN }}
+          KB_THREADS_TOKEN_KO: ${{ secrets.KB_THREADS_TOKEN_KO }}
+          EV: ${{ github.event.schedule }}
+        run: |
+          kind="${{ inputs.kind }}"
+          case "$EV" in "30 3 * * *") kind=tip;; "30 20 * * 2,5") kind=question;; "0 19 * * 0") kind=poll;; esac
+          python3 tools/threads/kb_threads.py --kind "${kind:-tip}" --lang "${{ inputs.lang || 'both' }}" ${{ inputs.dry_run == true && '--dry-run' || '' }}
+      - name: Save the log
+        run: |
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          python3 build.py > /dev/null   # the link pages show the Threads row once an account has posted
+          git add data/threads site 2>/dev/null || true
+          git commit -m "Threads posts" || exit 0
+          for i in 1 2 3; do git pull --rebase -X theirs -q && git push && break; sleep 5; done
