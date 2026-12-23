@@ -32,7 +32,7 @@ jobs:
         run: |
           git config user.name "kbeauty-auto"
           git config user.email "kbeauty-auto@users.noreply.github.com"
-          git add assets/media site
+          git add assets/media site data/checks
           git diff --cached --quiet && exit 0
           git commit -m "Home tiles: pictures that match each tile (형 12/20)"
           for i in 1 2 3 4; do git push && exit 0; git pull --rebase -X theirs -q origin main; python3 build.py && git add -A site && (git diff --cached --quiet || git commit -q --amend --no-edit); sleep 5; done
