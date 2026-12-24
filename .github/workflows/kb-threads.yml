@@ -19,7 +19,33 @@ permissions:
   contents: write
 concurrency: { group: kb-threads, cancel-in-progress: false }
 jobs:
+  late-gate:   # 12/24: GitHub's own schedule now fires hours late (tip ran at 1:18 AM PT); the clock job already starts it on time
+    runs-on: ubuntu-latest
+    outputs: { go: "${{ steps.g.outputs.go }}" }
+    steps:
+      - id: g
+        env: { EV: "${{ github.event_name }}", CRON: "${{ github.event.schedule }}" }
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, os
+          def f(spec, v, lo, hi):
+              for part in spec.split(","):
+                  st = 1
+                  if "/" in part: part, st = part.split("/"); st = int(st)
+                  a, b = (lo, hi) if part == "*" else (map(int, part.split("-")) if "-" in part else (int(part), int(part)))
+                  if a <= v <= b and (v - a) % st == 0: return True
+              return False
+          go = "true"
+          if os.environ["EV"] == "schedule" and os.environ["CRON"]:
+              mi, ho, dom, mo, dow = os.environ["CRON"].split(); now = dt.datetime.utcnow().replace(second=0, microsecond=0)
+              late = next((k for k in range(0, 1440) for t in [now - dt.timedelta(minutes=k)]
+                           if f(mi, t.minute, 0, 59) and f(ho, t.hour, 0, 23) and f(mo, t.month, 1, 12) and f(dom, t.day, 1, 31) and f(dow, (t.weekday() + 1) % 7, 0, 7)), 9999)
+              if late > 20: go = "false"; print(f"GitHub started this {late} minutes late: skipped (the clock job ran it on time)")
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"go={go}\n")
+          PY
   threads:
+    needs: late-gate
+    if: needs.late-gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
