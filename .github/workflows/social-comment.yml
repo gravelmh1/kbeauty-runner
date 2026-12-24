@@ -9,6 +9,7 @@ on:
     inputs:
       date: { description: "record name, e.g. 2026-12-23-top5", type: string }
       lang: { description: "en / ko", type: string, default: "en" }
+      redo: { description: "replace our earlier Instagram thank-you comment with the current wording", type: boolean, default: false }
 permissions:
   contents: write
 concurrency: { group: social-comment, cancel-in-progress: false }
@@ -33,7 +34,7 @@ jobs:
           KB_KO_IG_TOKEN: ${{ secrets.KB_KO_IG_TOKEN }}
           KB_IG_USER_ID: ${{ secrets.KB_IG_USER_ID }}
           KB_KO_IG_USER_ID: ${{ secrets.KB_KO_IG_USER_ID }}
-        run: python3 tools/social/upload.py --comments-only --lang "${{ inputs.lang }}" --date "${{ inputs.date }}"
+        run: python3 tools/social/upload.py --comments-only --lang "${{ inputs.lang }}" --date "${{ inputs.date }}" ${{ inputs.redo == true && '--redo-thanks' || '' }}
       - name: Save
         run: |
           git config user.name "kbeauty-auto"
