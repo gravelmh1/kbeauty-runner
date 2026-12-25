@@ -44,6 +44,6 @@ jobs:
           fi
           git config user.name "gravelmh1"
           git config user.email "gravelmh1@users.noreply.github.com"
-          git add dist/links dist/index.html dist/archive/index.html dist/us/index.html dist/us/archive/index.html dist/briefs dist/us/briefs
+          git add dist/links dist/shop dist/us/shop dist/index.html dist/archive/index.html dist/us/index.html dist/us/archive/index.html dist/briefs dist/us/briefs
           git commit -m "Update US category feed"
           git push origin HEAD:main
