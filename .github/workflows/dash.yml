@@ -2,12 +2,12 @@
 # edit the workflow in that repo, and sync-runner copies it over.
 # Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: dash
-# 형 12/21: K-Beauty Top Shelf money dashboard. Every hour: read Rakuten, Awin, Coupang (once its API opens), YouTube,
+# 형 12/21: K-Beauty Top Shelf money dashboard. Once a day (5:17am PT): read Rakuten, Awin, Coupang (once its API opens), YouTube,
 # Instagram and Google Analytics (once connected), encrypt everything with 형's DASH_PASSWORD and publish the page +
 # encrypted data to the runner repo's `dash` branch (GitHub Pages). Logs show only which sources answered.
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 13 * * *"   # 형 12/24: once a day, 5:17am PT
   workflow_dispatch:
 permissions:
   contents: write
