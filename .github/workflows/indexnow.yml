@@ -1,0 +1,29 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: indexnow
+# 형 12/24: tell Bing & co. about new or changed blog pages right after the day's posts (no account needed).
+on:
+  schedule:
+    - cron: "10 0 * * *"    # 4:10 PM Pacific, after the English + Korean posts
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: indexnow, cancel-in-progress: false }
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: python3 tools/seo/indexnow.py
+      - name: Save what was sent
+        run: |
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add data/checks/indexnow.json 2>/dev/null || exit 0
+          git commit -m "IndexNow sent" || exit 0
+          for i in 1 2 3; do git pull --rebase -X theirs -q && git push && break; sleep 5; done
