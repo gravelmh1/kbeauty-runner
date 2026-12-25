@@ -10,9 +10,11 @@ on:
     - cron: "30 3 * * *"     # tip: 7:30 PM Pacific, after the 6:41 PM tip Shorts
     - cron: "30 20 * * 2,5"  # question: Tue/Fri 12:30 PM Pacific, after the day's post
     - cron: "0 19 * * 0"     # poll: Sun 11 AM Pacific
+    - cron: "15 17 * * *"    # reel: 9:15 AM Pacific (형 12/25 릴스를 스레드에도)
+    - cron: "15 23 * * *"    # reel: 3:15 PM Pacific
   workflow_dispatch:
     inputs:
-      kind: { description: "tip / question / poll", type: string, default: "tip" }
+      kind: { description: "tip / question / poll / reel", type: string, default: "tip" }
       lang: { description: "en / ko / both", type: string, default: "both" }
       dry_run: { description: "print only", type: boolean, default: true }
 permissions:
@@ -62,7 +64,7 @@ jobs:
           EV: ${{ github.event.schedule }}
         run: |
           kind="${{ inputs.kind }}"
-          case "$EV" in "30 3 * * *") kind=tip;; "30 20 * * 2,5") kind=question;; "0 19 * * 0") kind=poll;; esac
+          case "$EV" in "30 3 * * *") kind=tip;; "30 20 * * 2,5") kind=question;; "0 19 * * 0") kind=poll;; "15 17 * * *"|"15 23 * * *") kind=reel;; esac
           python3 tools/threads/kb_threads.py --kind "${kind:-tip}" --lang "${{ inputs.lang || 'both' }}" ${{ inputs.dry_run == true && '--dry-run' || '' }}
       - name: Save the log
         run: |
