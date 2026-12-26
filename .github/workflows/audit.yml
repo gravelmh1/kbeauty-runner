@@ -6,7 +6,7 @@ name: audit
 # Writes data/checks/audit.json + audit.md; the dashboard shows them. Nothing is sent anywhere.
 on:
   schedule:
-    - cron: "30 0 * * *"   # 4:30 PM Pacific, after the day's posts and their Shorts
+    - cron: "30 5 * * *"    # 9:30 PM Pacific, after the day's evening posts and their Shorts (형 12/26)
   workflow_dispatch:
 permissions:
   contents: write

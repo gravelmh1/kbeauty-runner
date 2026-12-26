@@ -7,10 +7,10 @@ name: auto-publish
 # If every check passes it goes live on the blog (Cloudflare Pages deploys main). No per-post check by a person (형's choice, 12/16).
 on:
   schedule:
-    - cron: "47 17 * * *"   # 9:47 AM Pacific (PST) every day
-    - cron: "17 22 * * *"   # 2:17 PM retry, only if the morning run didn't post (Gemini busy, a check failed)
-    - cron: "7 21 * * *"    # 1:07 PM Pacific: the TOP 5 bestseller series (형 12/20)
-    - cron: "37 23 * * *"   # 3:37 PM retry for the TOP 5, only if it didn't post
+    - cron: "17 1 * * *"    # 5:17 PM Pacific (8:17 PM Eastern) every day: US evening (형 12/26)
+    - cron: "47 3 * * *"    # 7:47 PM Pacific retry, only if the 5:17 PM run didn't post (Gemini busy, a check failed)
+    - cron: "7 23 * * *"    # 3:07 PM Pacific (6:07 PM Eastern): the TOP 5 bestseller series (형 12/20), US evening (형 12/26)
+    - cron: "37 0 * * *"    # 4:37 PM Pacific retry for the TOP 5, only if it didn't post
   workflow_dispatch:
     inputs:
       kind: { description: "mon/tue/wed/thu/fri/sat/sun (empty = by weekday)", type: string, default: "" }
@@ -46,7 +46,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          FORCE_KIND: ${{ inputs.kind || ((github.event.schedule == '7 21 * * *' || github.event.schedule == '37 23 * * *') && 'top5' || '') }}
+          FORCE_KIND: ${{ inputs.kind || ((github.event.schedule == '7 23 * * *' || github.event.schedule == '37 0 * * *') && 'top5' || '') }}
           FORCE_CATEGORY: ${{ inputs.category }}
           FORCE_TOPIC: ${{ inputs.topic }}
           DRY_RUN: ${{ inputs.dry_run }}

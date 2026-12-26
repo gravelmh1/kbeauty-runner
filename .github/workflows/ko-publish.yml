@@ -10,7 +10,7 @@ on:
     workflows: [auto-publish]
     types: [completed]
   schedule:
-    - cron: "47 23 * * *"   # 3:47 PM Pacific backup, if the run right after the English post didn't make it (Gemini busy)
+    - cron: "47 4 * * *"    # 8:47 PM Pacific backup, if the run right after the English post didn't make it (Gemini busy)
   workflow_dispatch:
     inputs:
       post: { description: "English post file, e.g. posts/2026-12-19-....json (empty = newest without a Korean copy)", type: string, default: "" }
