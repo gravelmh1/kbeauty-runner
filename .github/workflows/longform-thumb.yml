@@ -1,0 +1,30 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: longform-thumb
+# Set a custom thumbnail on one longform video (형 12/27: Korean channel verified, retry the California KO thumbnail).
+on:
+  workflow_dispatch:
+    inputs:
+      lang: { description: "en / ko", type: string, default: "ko" }
+      video: { description: "video id", type: string, default: "" }
+      image: { description: "image path in the repo", type: string, default: "tools/longform/thumbs/california_ko.jpg" }
+permissions:
+  contents: read
+jobs:
+  thumb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install requests
+      - env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
+          YT_REFRESH_KB_KO: ${{ secrets.YT_REFRESH_KB_KO }}
+        run: python3 tools/longform/yt_thumb.py "${{ inputs.lang }}" "${{ inputs.video }}" "${{ inputs.image }}"
