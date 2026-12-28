@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       lang: { description: "en / ko", type: string, default: "en" }
+      branch: { description: "private branch holding the Shorts", type: string, default: "longform-video" }
 permissions:
   contents: read
 jobs:
@@ -22,7 +23,7 @@ jobs:
       - run: pip install requests
       - name: Get the Shorts
         run: |
-          git fetch -q --depth 1 origin longform-video
+          git fetch -q --depth 1 origin "${{ inputs.branch }}"
           mkdir -p /tmp/v && git --work-tree=/tmp/v checkout FETCH_HEAD -- . && git reset -q
           ls -la /tmp/v
       - name: Upload to YouTube
