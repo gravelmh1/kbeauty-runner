@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       lang: { description: "en / ko", type: string, default: "en" }
+      branch: { description: "private branch holding the video", type: string, default: "longform-video" }
 permissions:
   contents: read
 jobs:
@@ -23,7 +24,7 @@ jobs:
       - run: pip install requests
       - name: Get the video
         run: |
-          git fetch -q --depth 1 origin longform-video
+          git fetch -q --depth 1 origin "${{ inputs.branch }}"
           mkdir -p /tmp/v && git --work-tree=/tmp/v checkout FETCH_HEAD -- . && git reset -q
           cat /tmp/v/video.part.* > /tmp/v/video.mp4 && ls -la /tmp/v
           cd /tmp/v && sha256sum -c video.sha256
