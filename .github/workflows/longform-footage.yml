@@ -7,7 +7,7 @@ name: longform-footage
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   footage:
     runs-on: ubuntu-latest
@@ -24,6 +24,12 @@ jobs:
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python3 tools/longform/footage.py
+      - name: Keep the clips on the private branch longform-footage (not on the blog, not in main)
+        run: |
+          mkdir -p /tmp/c && cp out/longform/clips/*.mp4 out/longform/clips/manifest.json /tmp/c/
+          git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
+          git checkout -q --orphan longform-footage && git rm -rq --cached . && git clean -fdq
+          cp /tmp/c/* . && git add *.mp4 manifest.json && git commit -qm "longform footage" && git push -qf origin longform-footage
       - uses: actions/upload-artifact@v4
         with:
           name: longform-footage
