@@ -1,5 +1,6 @@
 # Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
 # edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
 name: longform-reels
 # 형 12/27 "릴스 올려": the 20 longform Shorts (laser + California) as Instagram Reels, one per account per day.
 # KR 3:05 AM Pacific (8:05 PM Korea), EN 6:05 PM Pacific (9:05 PM Eastern), clear of the other Reels times.
