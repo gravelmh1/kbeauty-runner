@@ -1,0 +1,31 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: longform-shorts-upload
+# 형 12/27 "좋아": upload the 5 California Shorts (kept on the private branch longform-video) to the K-Beauty Top Shelf YouTube channel.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - run: pip install requests
+      - name: Get the Shorts
+        run: |
+          git fetch -q --depth 1 origin longform-video
+          mkdir -p /tmp/v && git --work-tree=/tmp/v checkout FETCH_HEAD -- . && git reset -q
+          ls -la /tmp/v
+      - name: Upload to YouTube
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
+        run: python3 tools/longform/yt_upload_shorts.py /tmp/v
