@@ -6,6 +6,8 @@ name: longform-upload
 # parts under 100 MB) to the K-Beauty Top Shelf YouTube channel as a public video, with its thumbnail and captions.
 on:
   workflow_dispatch:
+    inputs:
+      lang: { description: "en / ko", type: string, default: "en" }
 permissions:
   contents: read
 jobs:
@@ -30,4 +32,5 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
-        run: python3 tools/longform/yt_upload_long.py /tmp/v
+          YT_REFRESH_KB_KO: ${{ secrets.YT_REFRESH_KB_KO }}
+        run: python3 tools/longform/yt_upload_long.py /tmp/v "${{ inputs.lang }}"
