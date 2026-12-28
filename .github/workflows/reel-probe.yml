@@ -1,0 +1,13 @@
+name: reel-probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: gravelmh1/kbeauty-blog, ref: main, token: "${{ secrets.KB_REPO_TOKEN }}", sparse-checkout: tools }
+      - run: pip install requests && python3 tools/longform/ig_reel_probe.py
+        env:
+          KB_KO_IG_TOKEN: ${{ secrets.KB_KO_IG_TOKEN }}
+          KB_KO_IG_USER_ID: ${{ secrets.KB_KO_IG_USER_ID }}
