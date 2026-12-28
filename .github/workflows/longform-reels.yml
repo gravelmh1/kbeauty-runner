@@ -7,6 +7,8 @@ on:
   schedule:
     - cron: "5 11 * * *"    # KR: 3:05 AM Pacific = 8:05 PM Korea
     - cron: "5 2 * * *"     # EN: 6:05 PM Pacific (9:05 PM Eastern), US evening (형 12/26)
+    - cron: "35 12 * * *"   # KR retry 4:35 AM Pacific (9:35 PM Korea), only if 3:05 didn't post (Instagram error 2207083)
+    - cron: "5 3 * * *"     # EN retry 7:05 PM Pacific, only if 6:05 didn't post
   workflow_dispatch:
     inputs:
       lang: { description: "en / ko", type: string, default: "en" }
@@ -25,7 +27,7 @@ jobs:
       - run: pip install requests
       - name: Post the next Reel
         env:
-          LG: ${{ inputs.lang || (github.event.schedule == '5 11 * * *' && 'ko' || 'en') }}
+          LG: ${{ inputs.lang || ((github.event.schedule == '5 11 * * *' || github.event.schedule == '35 12 * * *') && 'ko' || 'en') }}
           KB_IG_TOKEN: ${{ secrets.KB_IG_TOKEN }}
           KB_IG_USER_ID: ${{ secrets.KB_IG_USER_ID }}
           KB_KO_IG_TOKEN: ${{ secrets.KB_KO_IG_TOKEN }}
