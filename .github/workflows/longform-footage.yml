@@ -6,6 +6,9 @@ name: longform-footage
 # Posts nothing: the clips are kept as this run's artifact, and the video is put together outside Actions.
 on:
   workflow_dispatch:
+    inputs:
+      shots: { description: 'shot list file', default: 'tools/longform/california_shots.json' }
+      branch: { description: 'private branch for the clips', default: 'longform-footage' }
 permissions:
   contents: write
 jobs:
@@ -23,13 +26,15 @@ jobs:
       - name: Get the footage
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          SHOTS: ${{ inputs.shots }}
         run: python3 tools/longform/footage.py
-      - name: Keep the clips on the private branch longform-footage (not on the blog, not in main)
+      - name: Keep the clips on the private branch (input branch) (not on the blog, not in main)
         run: |
           mkdir -p /tmp/c && cp out/longform/clips/*.mp4 out/longform/clips/manifest.json /tmp/c/
           git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
-          git checkout -q --orphan longform-footage && git rm -rq --cached . && git clean -fdq
-          cp /tmp/c/* . && git add *.mp4 manifest.json && git commit -qm "longform footage" && git push -qf origin longform-footage
+          git checkout -q --orphan "${{ inputs.branch }}" && git rm -rq --cached . && git clean -fdq
+          cp /tmp/c/* . && git add *.mp4 manifest.json && git commit -qm "longform footage" && git push -qf origin "${{ inputs.branch }}"
       - uses: actions/upload-artifact@v4
         with:
           name: longform-footage
