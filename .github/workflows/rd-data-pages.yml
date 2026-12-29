@@ -40,7 +40,7 @@ jobs:
         run: node scripts/build-home.mjs kr && node scripts/build-home.mjs us
       - name: Commit and push
         run: |
-          git add dist-kr dist data-pages
+          git add -A dist-kr dist data-pages content
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "gravelmh1"
           git config user.email "gravelmh1@users.noreply.github.com"
