@@ -60,6 +60,7 @@ jobs:
       - name: Post
         env:
           KB_THREADS_TOKEN_EN: ${{ secrets.KB_THREADS_TOKEN_EN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           KB_THREADS_TOKEN_KO: ${{ secrets.KB_THREADS_TOKEN_KO }}
           EV: ${{ github.event.schedule }}
         run: |

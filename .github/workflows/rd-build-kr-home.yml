@@ -12,6 +12,8 @@ on:
   schedule:
     # Red Denva 시리즈 피드(reddenva-weather)는 한국 13:00 KST(04:00 UTC)에 갱신돼서 그 뒤에 다시 만든다.
     - cron: '35 4 * * *'
+    # 형 12/29 덴바 픽템: 16시·19시 소개한 제품이 쇼핑 페이지 맨 위에 오게 19시 영상 뒤에 한 번 더.
+    - cron: '25 10 * * *'
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,8 @@ jobs:
           node-version: "22"
       - name: Rebuild homepage and archive
         run: node scripts/build-kr-home.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Commit category feed
         run: |
           # 레시피 글(dist-kr/recipes)·새 이름(전체 글 제목)도 함께 — 12/28
