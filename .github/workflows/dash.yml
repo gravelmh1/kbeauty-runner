@@ -50,7 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir pub && cp out/dash/index.html out/dash/data.enc.json pub/ && touch pub/.nojekyll
+          mkdir pub && cp out/dash/index.html out/dash/data.enc.json pub/ && (cp out/dash/rd-pub.pem pub/ || true) && touch pub/.nojekyll
           cd pub
           git init -q -b dash
           git config user.name "gravelmh1"; git config user.email "310935215+gravelmh1@users.noreply.github.com"
