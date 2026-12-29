@@ -36,6 +36,7 @@ jobs:
           TIKTOK_KEY: ${{ secrets.TIKTOK_KEY }}
           TIKTOK_SECRET: ${{ secrets.TIKTOK_SECRET }}
           TT_PUBLIC: "1"
+          TT_SLOT: ${{ github.event.schedule == '30 5 * * *' && '2' || '1' }}
         run: |
           [ -z "$TIKTOK_KEY" ] && [ "${{ inputs.env || 'prod' }}" = "prod" ] && { echo "production keys not added yet"; exit 0; }
           [ ! -f data/tiktok/token-prod.enc ] && [ "${{ inputs.action || 'post' }}" = "post" ] && [ "${{ inputs.env || 'prod' }}" = "prod" ] && { echo "TikTok account not connected yet"; exit 0; }
