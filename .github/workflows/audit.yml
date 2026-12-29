@@ -24,13 +24,17 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pillow requests
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: npm, cache-dependency-path: tools/a11y/package-lock.json }
       - name: Build the site and look it over
         run: |
           python3 build.py
+          (cd tools/a11y && npm ci --no-audit --no-fund) && node tools/a11y/axe-audit.js site > data/checks/a11y-axe.txt || true
+          tail -1 data/checks/a11y-axe.txt | tee -a "$GITHUB_STEP_SUMMARY"
           python3 tools/auto/audit.py --online | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Save the result
         run: |
           git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
-          git add data/checks/audit.json data/checks/audit.md
+          git add data/checks/audit.json data/checks/audit.md data/checks/a11y-axe.txt
           git commit -m "Daily audit" || exit 0
           for i in 1 2 3; do git pull --rebase -X theirs -q && git push && break; sleep 5; done
