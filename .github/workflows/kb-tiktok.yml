@@ -6,12 +6,9 @@ name: kb-tiktok
 # approved the app 12/28; posts are public on prod. Logs are public: the script prints no token/secret/code (the one-time code
 # is read from the run's inputs and masked, never passed through env).
 on:
-  schedule:   # 형 12/28: every new EN video goes to TikTok too, right after the day's uploads (TOP 5, info, daily, tip)
-    - cron: "45 23 * * *"   # 3:45 PM Pacific
-    - cron: "50 0 * * *"    # 4:50 PM Pacific
-    - cron: "55 1 * * *"    # 5:55 PM Pacific
+  schedule:   # 12/29 형 + 뮤즈: 2 a day, US evening (newest EN video first, older ones when nothing new); 뮤즈 makes them public
     - cron: "25 3 * * *"    # 7:25 PM Pacific
-    - cron: "30 5 * * *"    # 9:30 PM Pacific (catch-up)
+    - cron: "30 5 * * *"    # 9:30 PM Pacific
   workflow_dispatch:
     inputs:
       action: { description: "link | exchange | post", default: "post" }
