@@ -6,9 +6,16 @@ name: kb-tiktok
 # approved the app 12/28; posts are public on prod. Logs are public: the script prints no token/secret/code (the one-time code
 # is read from the run's inputs and masked, never passed through env).
 on:
-  schedule:   # 12/29 형 + 뮤즈: 2 a day, US evening (newest EN video first, older ones when nothing new); 뮤즈 makes them public
-    - cron: "25 3 * * *"    # 7:25 PM Pacific
-    - cron: "30 5 * * *"    # 9:30 PM Pacific
+  # 12/29 형: every EN video that goes to Instagram/YouTube goes to TikTok too, right after (2 or 3 a day, however many).
+  # Private until TikTok's posting audit passes; 뮤즈 switches them to Everyone in the app.
+  workflow_run:
+    workflows: [social, tip, info, ig-retry, longform-reels]
+    types: [completed]
+  schedule:
+    - cron: "30 5 * * *"    # 9:30 PM Pacific catch-up for anything missed
+    # 형 12/29 "예전 릴스들은 언제올려?": 2 old EN videos a day (longform question Shorts first)
+    - cron: "30 21 * * *"   # 1:30 PM Pacific, backfill
+    - cron: "0 23 * * *"    # 3:00 PM Pacific, backfill
   workflow_dispatch:
     inputs:
       action: { description: "link | exchange | post", default: "post" }
@@ -21,7 +28,7 @@ concurrency: { group: kb-tiktok, cancel-in-progress: false }
 jobs:
   tiktok:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,10 +43,20 @@ jobs:
           TIKTOK_KEY: ${{ secrets.TIKTOK_KEY }}
           TIKTOK_SECRET: ${{ secrets.TIKTOK_SECRET }}
           TT_PUBLIC: "1"
+          TT_BACKFILL: ${{ (github.event.schedule == '30 21 * * *' || github.event.schedule == '0 23 * * *') && '1' || '' }}
         run: |
           [ -z "$TIKTOK_KEY" ] && [ "${{ inputs.env || 'prod' }}" = "prod" ] && { echo "production keys not added yet"; exit 0; }
           [ ! -f data/tiktok/token-prod.enc ] && [ "${{ inputs.action || 'post' }}" = "post" ] && [ "${{ inputs.env || 'prod' }}" = "prod" ] && { echo "TikTok account not connected yet"; exit 0; }
-          python3 tools/tiktok/kb_tiktok.py "${{ inputs.action || 'post' }}" --env "${{ inputs.env || 'prod' }}" ${{ inputs.key && format('--key {0}', inputs.key) || '' }}
+          if [ -n "${{ inputs.key }}" ] || [ "${{ inputs.action || 'post' }}" != "post" ]; then
+            python3 tools/tiktok/kb_tiktok.py "${{ inputs.action || 'post' }}" --env "${{ inputs.env || 'prod' }}" ${{ inputs.key && format('--key {0}', inputs.key) || '' }}
+          else
+            N=6; [ "$TT_BACKFILL" = "1" ] && N=1
+            for i in $(seq 1 $N); do   # every new video not on TikTok yet, one after another
+              python3 tools/tiktok/kb_tiktok.py post --env "${{ inputs.env || 'prod' }}" | tee /tmp/tt.txt || exit 1
+              grep -q "nothing to post" /tmp/tt.txt && break
+              sleep 60
+            done
+          fi
       - name: Save
         run: |
           git config user.name "kbeauty-auto"; git config user.email "kbeauty-auto@users.noreply.github.com"
