@@ -33,7 +33,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install pillow numpy requests onnxruntime cairosvg
+      - run: pip install pillow numpy requests onnxruntime cairosvg rembg
       # 형 12/19: Shorts/Reels are narrated in the Red Denva voice (Supertonic 3, voice F2), same as the Red Denva long-form videos
       - uses: actions/cache@v4
         with: { path: ~/st3, key: st3-voice-multi-0.1.1 }

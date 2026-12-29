@@ -42,7 +42,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         with: { python-version: "3.12" }
       - if: steps.gate.outputs.go == 'true'
-        run: pip install pillow numpy requests onnxruntime cairosvg
+        run: pip install pillow numpy requests onnxruntime cairosvg rembg
       - uses: actions/cache@v4
         if: steps.gate.outputs.go == 'true'
         with: { path: ~/st3, key: st3-voice-multi-0.1.1 }
