@@ -1,0 +1,42 @@
+# Made from gravelmh1/kbeauty-blog by tools/runner/make_runner.py. Don't edit here:
+# edit the workflow in that repo, and sync-runner copies it over.
+# Committed as the account owner, so GitHub runs the schedules below (12/21).
+name: swap-unsold
+# 형 12/30 "다 바꿔": English product cards whose product Stylevana doesn't sell are swapped for ones it sells
+# (tools/oneoff/swap_unsold.py), so every card shows the shop's photo and button. Run by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run: { description: "print only, change nothing", type: boolean, default: false }
+permissions:
+  contents: write
+concurrency: { group: auto-publish, cancel-in-progress: false }
+jobs:
+  swap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gravelmh1/kbeauty-blog
+          ref: main
+          token: ${{ secrets.KB_REPO_TOKEN }}
+      - name: Fresh shop catalog from the Awin feed
+        env:
+          AWIN_FEEDLIST_URL: ${{ secrets.AWIN_FEEDLIST_URL }}
+        run: python3 tools/awin_feed.py
+      - name: Swap the unsold products
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 tools/oneoff/swap_unsold.py ${{ inputs.dry_run == true && '--dry-run' || '' }}
+      - name: Build and push
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          python3 build.py
+          git config user.name "kbeauty-auto"
+          git config user.email "kbeauty-auto@users.noreply.github.com"
+          git add posts data/shop-links-en.json data/shop-aliases-en.json data/shop-catalog-en.json site
+          git diff --cached --quiet && exit 0
+          git commit -m "Products Stylevana doesn't sell swapped for ones it sells (English posts)"
+          for i in 1 2 3 4; do git push && exit 0; git pull --rebase -X theirs -q origin main; python3 build.py && git add -A site && (git diff --cached --quiet || git commit -q --amend --no-edit); sleep 5; done
+          exit 1
