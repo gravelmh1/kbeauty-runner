@@ -28,7 +28,7 @@ jobs:
       - name: Swap the unsold products
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python3 tools/oneoff/swap_unsold.py ${{ inputs.dry_run == true && '--dry-run' || '' }}
+        run: python3 -u tools/oneoff/swap_unsold.py ${{ inputs.dry_run == true && '--dry-run' || '' }}
       - name: Build and push
         if: ${{ inputs.dry_run != true }}
         run: |
