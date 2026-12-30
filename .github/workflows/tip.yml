@@ -8,7 +8,7 @@ name: tip
 # mode sample = make both videos and put them on the blog under social/tip-sample-*/ for 형 to look at; nothing is uploaded.
 on:
   schedule:
-    - cron: "41 2 * * *"   # 6:41 PM Pacific (PST) every day, 형 12/22 "해"; English then Korean in one run
+    - cron: "41 3 * * *"   # 7:41 PM Pacific (PST) every day, 형 12/22 "해"; English then Korean in one run. 형 12/30: 2 h+ after the 5:17 PM main reel
   workflow_dispatch:
     inputs:
       mode: { description: "post (make + upload) / sample (make, put on the blog for a look, upload nothing)", type: string, default: "post" }
