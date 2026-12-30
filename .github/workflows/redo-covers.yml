@@ -29,7 +29,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-        run: python3 tools/auto/redo_covers.py ${{ inputs.posts || 'auto' }}
+        run: python3 build.py >/dev/null && python3 tools/auto/redo_covers.py ${{ inputs.posts || 'auto' }}
       - run: python3 build.py
       - name: Show the new covers (test runs)
         if: inputs.dry_run == true
