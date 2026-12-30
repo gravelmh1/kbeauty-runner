@@ -8,7 +8,7 @@ name: auto-publish
 on:
   schedule:
     - cron: "17 1 * * *"    # 5:17 PM Pacific (8:17 PM Eastern) every day: US evening (형 12/26)
-    - cron: "47 3 * * *"    # 7:47 PM Pacific retry, only if the 5:17 PM run didn't post (Gemini busy, a check failed)
+    - cron: "47 2 * * *"    # 6:47 PM Pacific retry, only if the 5:17 PM run didn't post (Gemini busy, a check failed). 형 12/30: tip moved to 7:41 PM
     - cron: "7 23 * * *"    # 3:07 PM Pacific (6:07 PM Eastern): the TOP 5 bestseller series (형 12/20), US evening (형 12/26)
     - cron: "37 0 * * *"    # 4:37 PM Pacific retry for the TOP 5, only if it didn't post
   workflow_dispatch:
@@ -17,6 +17,7 @@ on:
       topic: { description: "topic from data/topics.json (empty = next unused)", type: string, default: "" }
       category: { description: "category (empty = next in rotation)", type: string, default: "" }
       dry_run: { description: "test: write and build, but don't push", type: boolean, default: true }
+      anytime: { description: "post even outside the US evening window (2–8 PM Pacific)", type: boolean, default: false }
 permissions:
   contents: write
 concurrency: { group: auto-publish, cancel-in-progress: false }
@@ -37,11 +38,18 @@ jobs:
       - name: Today's date in Pacific time (Gemini's free limit resets at midnight there)
         id: pt
         run: echo "day=$(TZ=America/Los_Angeles date +%F)" >> "$GITHUB_OUTPUT"
+      - name: Only post in the US evening, 2–8 PM Pacific (형 12/30) - a late run (GitHub's delayed schedule, a retry after midnight) waits for the next evening
+        id: window
+        run: |
+          h=$(TZ=America/Los_Angeles date +%-H)
+          if { [ "$h" -ge 14 ] && [ "$h" -le 20 ]; } || [ "${{ inputs.dry_run }}" = "true" ] || [ "${{ inputs.anytime }}" = "true" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice::$h:00 Pacific is outside the US evening window, so nothing is posted now. The next evening run posts."; fi
       - name: Was today's free Gemini limit already used up? (형 12/22, then this run skips instead of starting over)
         uses: actions/cache/restore@v4
         with: { path: gemini-day-out, key: "gemini-day-out-${{ steps.pt.outputs.day }}" }
       - name: Gemini writes the post and the checks run
         id: draft
+        if: steps.window.outputs.ok == '1'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
