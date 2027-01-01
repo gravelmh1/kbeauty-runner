@@ -86,11 +86,19 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_KB: ${{ secrets.YT_REFRESH_KB }}
         run: python3 tools/auto/add_videos.py
+      - name: Every product shows its photo before it goes live (형 12/31) - swap products with no Stylevana photo or Coupang link
+        if: steps.draft.outputs.slug != ''
+        env:
+          AWIN_FEEDLIST_URL: ${{ secrets.AWIN_FEEDLIST_URL }}
+        run: python3 tools/auto/photo_gate.py --slug ${{ steps.draft.outputs.slug }}
       - name: Last look before it goes live (형 12/22) - wrong-type products out, a broken TOP 5 is held
         if: steps.draft.outputs.slug != ''
         run: python3 tools/auto/precheck.py --post "$(ls posts/*${{ steps.draft.outputs.slug }}.json | head -1)"
       - name: Build the site (stops here if the accessibility check fails)
         run: python3 build.py
+      - name: Stop before the push if any English product still has no photo (형 12/31)
+        if: steps.draft.outputs.slug != ''
+        run: python3 tools/auto/photo_gate.py --slug ${{ steps.draft.outputs.slug }} --after-build
       - name: No orange word card as a cover (형 12/30) - another photo try, else the post's own product photos
         if: steps.draft.outputs.slug != ''
         env:
